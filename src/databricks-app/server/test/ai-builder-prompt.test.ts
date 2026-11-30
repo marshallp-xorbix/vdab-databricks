@@ -47,10 +47,14 @@ test("AiBuilderPrompt_IncludesTypedToolRecipesAndRejectsPartialDefault", () => {
   assert.match(systemMessage, /FileUpload and Button are Form siblings/i);
   assert.match(systemMessage, /when the user explicitly names/i);
   assert.match(systemMessage, /Inspection-style example/i);
+  assert.match(systemMessage, /columnMappingsJson/i);
+  assert.match(systemMessage, /placeholdersJson/i);
   assert.match(systemMessage, /main\.default\.customers/);
   assert.match(systemMessage, /main\.default\.uploads/);
   assert.ok(AI_BUILDER_TOOLS.some((tool) => tool.function.name === "addModal"));
   assert.ok(AI_BUILDER_TOOLS.some((tool) => tool.function.name === "createWorkflow"));
+  const saveTool = AI_BUILDER_TOOLS.find((tool) => tool.function.name === "addSaveToTableAction");
+  assert.ok(saveTool?.function.parameters.properties.columnMappingsJson);
 });
 
 test("AiBuilderPrompt_ActiveActionExamplesPassWorkflowValidation", () => {

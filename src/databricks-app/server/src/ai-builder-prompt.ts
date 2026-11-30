@@ -26,7 +26,8 @@ FORM + UPLOAD + MODAL RECIPE:
 1. addForm, then add field controls with parentId set to that Form.
 2. addFileUpload as a Form sibling (no Form parentId); setStaticVolumeBinding on it.
 3. addButton as a sibling; addModal (root); addDataWindow with parentId = Modal; setStaticUnityCatalogBinding on the DataWindow.
-4. createWorkflow on Form onSubmit → addSaveToTableAction (and optional toast); createWorkflow on Button onClick → addShowModalAction.
+4. createWorkflow on Form onSubmit → addSaveToTableAction with columnMappingsJson mapping each form child codeName to its target column (and optional toast); createWorkflow on Button onClick → addShowModalAction.
+5. When the user names explicit field→column mappings, copy them into columnMappingsJson. BuildSql templates must include placeholdersJson (or codeNames matching each {token}).
 
 WORKFLOW RULES:
 - Always call createWorkflow before adding any actions or edges.

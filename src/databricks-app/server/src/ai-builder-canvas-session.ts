@@ -1,7 +1,16 @@
 import { randomUUID } from "node:crypto";
+import {
+  synchronizeBuildSqlPlaceholders,
+  type AiBuilderBuildSqlPlaceholder,
+} from "./ai-builder-build-sql-placeholders.ts";
 import type { AiBuilderProposal } from "./ai-builder-contract.ts";
 import { readAiBuilderProposal } from "./ai-builder-input.ts";
 import { resolveAiBuilderWorkflowReferences } from "./ai-builder-reference-resolution.ts";
+import {
+  isSaveToTableMappableType,
+  type SaveToTableColumnMapping,
+  type SaveToTableFormField,
+} from "./ai-builder-save-to-table-mappings.ts";
 import type { ComponentDefinition } from "./component-registry/contracts.ts";
 import {
   FORM_CHILD_COMPONENT_TYPES,
@@ -17,6 +26,16 @@ import type {
   ProjectWorkflowNode,
   ProjectWorkflowRoute,
 } from "./db/project-workflow-contract.ts";
+
+/** SaveToTable action that still needs column mappings filled in. */
+export interface AiBuilderEmptySaveToTableTarget {
+  workflowCodeName: string;
+  nodeId: string;
+  sourceFormComponentKey: string;
+  targetTable: Record<string, unknown>;
+  excludedColumns: string[];
+  formFields: SaveToTableFormField[];
+}
 
 const CODE_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,79}$/;
 const NODE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,159}$/;
@@ -92,6 +111,60 @@ export class AiBuilderCanvasSession {
       workflow: { version: 1, workflows: resolved },
       customModulesSource: this.customModulesSource,
     }, version, componentDefinitions);
+  }
+
+  /** Lists SaveToTable actions that still have empty columnMappings. */
+  listEmptySaveToTableTargets(): AiBuilderEmptySaveToTableTarget[] {
+    const targets: AiBuilderEmptySaveToTableTarget[] = [];
+    for (const workflow of this.workflows) {
+      for (const node of workflow.nodes) {
+        if (node.actionType !== "saveToTable") continue;
+        const mappings = node.params.columnMappings;
+        if (Array.isArray(mappings) && mappings.length > 0) continue;
+        const sourceFormComponentKey = String(node.params.sourceFormComponentKey ?? "");
+        const targetTable = isRecord(node.params.targetTable)
+          ? node.params.targetTable
+          : {};
+        const excludedColumns = Array.isArray(node.params.excludedColumns)
+          ? node.params.excludedColumns
+            .map((entry) => {
+              if (!isRecord(entry)) return "";
+              return typeof entry.targetColumnName === "string" ? entry.targetColumnName : "";
+            })
+            .filter((name) => name.length > 0)
+          : [];
+        targets.push({
+          workflowCodeName: workflow.codeName,
+          nodeId: node.id,
+          sourceFormComponentKey,
+          targetTable,
+          excludedColumns,
+          formFields: this.listSaveToTableFormFields(sourceFormComponentKey),
+        });
+      }
+    }
+    return targets;
+  }
+
+  /** Replaces columnMappings on one SaveToTable action in the live draft. */
+  applySaveToTableColumnMappings(
+    workflowCodeName: string,
+    nodeId: string,
+    columnMappings: SaveToTableColumnMapping[],
+  ): void {
+    const workflow = this.requireWorkflow(workflowCodeName);
+    const node = workflow.nodes.find((entry) => entry.id === nodeId);
+    if (!node || node.actionType !== "saveToTable") {
+      throw new Error(`SaveToTable action '${nodeId}' was not found in '${workflowCodeName}'.`);
+    }
+    node.params = {
+      ...node.params,
+      columnMappings: columnMappings.map((mapping) => ({
+        formChildComponentKey: mapping.formChildComponentKey,
+        targetColumnName: mapping.targetColumnName,
+      })),
+    };
+    this.changed = true;
   }
 
   private dispatch(name: string, args: Record<string, unknown>): string {
@@ -444,22 +517,45 @@ export class AiBuilderCanvasSession {
     const workflow = this.requireWorkflow(readString(args.workflowCodeName, ""));
     const nodeId = requireNodeId(readString(args.nodeId, "buildSql1"));
     this.assertUniqueNode(workflow, nodeId);
-    const placeholders = parseJsonArray(args.placeholdersJson).map((item) => {
+    const sqlTemplate = readString(args.sqlTemplate, "SELECT 1");
+    const providedPlaceholders: AiBuilderBuildSqlPlaceholder[] = parseJsonArray(args.placeholdersJson).map((item) => {
       if (!isRecord(item)) throw new Error("placeholdersJson entries must be objects.");
-      return {
+      const valueType = readString(item.valueType, "string");
+      if (!["string", "number", "boolean", "date", "datetime", "unknown"].includes(valueType)) {
+        throw new Error("placeholdersJson valueType is invalid.");
+      }
+      const placeholder: AiBuilderBuildSqlPlaceholder = {
         token: readString(item.token, ""),
         componentKey: readString(item.componentCodeName ?? item.componentKey, ""),
-        valueType: readString(item.valueType, "string"),
-        ...(item.formatHint === undefined ? {} : { formatHint: item.formatHint }),
+        valueType: valueType as AiBuilderBuildSqlPlaceholder["valueType"],
       };
+      if (item.formatHint !== undefined) {
+        const formatHint = String(item.formatHint);
+        if (!["raw", "sqlStringLiteral", "sqlIdentifier", "dateLiteral"].includes(formatHint)) {
+          throw new Error("placeholdersJson formatHint is invalid.");
+        }
+        placeholder.formatHint = formatHint as AiBuilderBuildSqlPlaceholder["formatHint"];
+      }
+      return placeholder;
     });
+    const placeholders = synchronizeBuildSqlPlaceholders(
+      sqlTemplate,
+      providedPlaceholders,
+      this.components
+        .filter((component) => typeof component.codeName === "string" && component.codeName.length > 0)
+        .map((component) => ({
+          key: component.key,
+          codeName: String(component.codeName),
+          type: component.type,
+        })),
+    );
     workflow.nodes.push({
       id: nodeId,
       actionType: "buildSql",
       schemaVersion: 1,
       params: {
         sqlSourceKind: readString(args.sqlSourceKind, "unityCatalogTable"),
-        sqlTemplate: readString(args.sqlTemplate, "SELECT 1"),
+        sqlTemplate,
         placeholders,
       },
     });
@@ -542,6 +638,7 @@ export class AiBuilderCanvasSession {
       targetTable.endpointId = readString(args.endpointId, "");
       targetTable.database = readString(args.database, "");
     }
+    const columnMappings = this.parseSaveToTableColumnMappings(args.columnMappingsJson, form);
     workflow.nodes.push({
       id: nodeId,
       actionType: "saveToTable",
@@ -550,10 +647,72 @@ export class AiBuilderCanvasSession {
         sourceFormComponentKey: form.key,
         targetTable,
         excludedColumns: [],
-        columnMappings: [],
+        columnMappings,
       },
     });
     return nodeId;
+  }
+
+  private parseSaveToTableColumnMappings(
+    value: unknown,
+    form: ProjectComponent,
+  ): SaveToTableColumnMapping[] {
+    const entries = parseRequiredJsonArray(value, "columnMappingsJson");
+    if (entries.length === 0) return [];
+    const formChildren = new Set(form.children);
+    const seenColumns = new Set<string>();
+    const mappings: SaveToTableColumnMapping[] = [];
+    for (const entry of entries) {
+      if (!isRecord(entry)) {
+        throw new Error("columnMappingsJson entries must be objects with formChildComponentCodeName and targetColumnName.");
+      }
+      const childCodeName = requireCodeName(
+        readString(entry.formChildComponentCodeName ?? entry.formChildComponentKey, ""),
+      );
+      const child = this.findByCodeName(childCodeName);
+      if (!child || !formChildren.has(child.key) || !isSaveToTableMappableType(child.type)) {
+        throw new Error(
+          `columnMappingsJson form child '${childCodeName}' must be a supported direct input child of Form '${form.codeName}'.`,
+        );
+      }
+      const targetColumnName = readString(entry.targetColumnName, "");
+      if (
+        !targetColumnName ||
+        targetColumnName.length > 255 ||
+        targetColumnName.trim() !== targetColumnName ||
+        [...targetColumnName].some((character) => character.charCodeAt(0) < 32)
+      ) {
+        throw new Error("columnMappingsJson targetColumnName must be a non-empty trimmed SQL identifier.");
+      }
+      const columnKey = targetColumnName.toLocaleLowerCase("en-US");
+      if (seenColumns.has(columnKey)) {
+        throw new Error(`columnMappingsJson target column '${targetColumnName}' is duplicated.`);
+      }
+      seenColumns.add(columnKey);
+      mappings.push({
+        formChildComponentKey: child.key,
+        targetColumnName,
+      });
+    }
+    return mappings;
+  }
+
+  private listSaveToTableFormFields(formKey: string): SaveToTableFormField[] {
+    const form = this.components.find((component) => component.key === formKey);
+    if (!form || form.type !== "Form") return [];
+    return form.children.flatMap((childKey) => {
+      const child = this.components.find((component) => component.key === childKey);
+      if (!child || !isSaveToTableMappableType(child.type) || typeof child.codeName !== "string") {
+        return [];
+      }
+      const label = typeof child.properties.label === "string" ? child.properties.label : undefined;
+      return [{
+        key: child.key,
+        codeName: child.codeName,
+        type: child.type,
+        ...(label === undefined ? {} : { label }),
+      }];
+    });
   }
 
   private addStartJobAction(args: Record<string, unknown>): string {
@@ -906,6 +1065,24 @@ function parseJsonArray(value: unknown): unknown[] {
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+function parseRequiredJsonArray(value: unknown, fieldName: string): unknown[] {
+  if (value === undefined || value === null || value === "") return [];
+  if (typeof value !== "string") {
+    throw new Error(`${fieldName} must be a JSON array string.`);
+  }
+  if (value.trim() === "") return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) {
+      throw new Error(`${fieldName} must be a JSON array.`);
+    }
+    return parsed;
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith(fieldName)) throw error;
+    throw new Error(`${fieldName} must be valid JSON.`);
   }
 }
 

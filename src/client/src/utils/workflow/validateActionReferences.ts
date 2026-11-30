@@ -289,6 +289,12 @@ export const validateSaveToTableReferences = (
     }
   }
 
+  if (node.params.columnMappings.length === 0) {
+    errors.push(
+      "Map at least one form field to a table column before saving with SaveToTable.",
+    );
+  }
+
   for (const mapping of node.params.columnMappings) {
     if (!validSourceComponentCodes.has(mapping.formChildComponentCodeName)) {
       errors.push(

@@ -273,6 +273,134 @@ test("AiBuilderService_ExhaustedValidationRepairReturnsGroundedFailure", async (
   assert.doesNotMatch(result.data.assistantMessage, /Perfect! I've successfully created/);
 });
 
+test("AiBuilderService_RejectsSaveToTableWithoutColumnMappings", async () => {
+  let invokeCount = 0;
+  const workspaceClient = {
+    invoke: async () => {
+      invokeCount += 1;
+      if (invokeCount === 1) {
+        return createToolStreamResponse([
+          {
+            id: "form-1",
+            name: "addForm",
+            arguments: { codeName: "orderForm", submitButtonText: "Submit" },
+          },
+          {
+            id: "field-1",
+            name: "addTextInput",
+            arguments: { codeName: "orderId", label: "Order ID", parentId: "orderForm" },
+          },
+          {
+            id: "workflow-1",
+            name: "createWorkflow",
+            arguments: {
+              workflowCodeName: "submitOrder",
+              triggerComponentCodeName: "orderForm",
+              triggerEventKey: "onSubmit",
+            },
+          },
+          {
+            id: "save-1",
+            name: "addSaveToTableAction",
+            arguments: {
+              workflowCodeName: "submitOrder",
+              nodeId: "saveOrder",
+              sourceFormComponentCodeName: "orderForm",
+              catalog: "main",
+              schema: "default",
+              table: "orders",
+            },
+          },
+        ]);
+      }
+      return createTextStreamResponse("Created the order form.");
+    },
+  } as unknown as AiBuilderWorkspaceClient;
+  const workspaceResources = {
+    listServingEndpoints: async (): Promise<WorkspaceServingEndpointsPage> => ({
+      items: [{ name: "customer-model", readiness: "ready", permissionLevel: "CAN_QUERY" }],
+      authenticationMode: "databricks",
+    }),
+    listTables: async () => ({ items: [], authenticationMode: "databricks" }),
+  } as unknown as WorkspaceResourcesService;
+  const service = createService({ workspaceClient, workspaceResources });
+  const prepared = await service.prepare(CALLER, "request-1", "project-1", createRequest());
+  const events: AiBuilderEvent[] = [];
+  await prepared.execute(new AbortController().signal, async (event) => {
+    events.push(event);
+  });
+
+  const result = events.find((event) => event.event === "result");
+  assert.ok(result?.event === "result");
+  assert.equal(result.data.outcome, "unableToComplete");
+  assert.equal(result.data.proposal, null);
+  assert.match(result.data.assistantMessage, /column mapping/i);
+});
+
+test("AiBuilderService_AcceptsSaveToTableWithExplicitColumnMappings", async () => {
+  let invokeCount = 0;
+  const workspaceClient = {
+    invoke: async () => {
+      invokeCount += 1;
+      if (invokeCount === 1) {
+        return createToolStreamResponse([
+          {
+            id: "form-1",
+            name: "addForm",
+            arguments: { codeName: "orderForm", submitButtonText: "Submit" },
+          },
+          {
+            id: "field-1",
+            name: "addTextInput",
+            arguments: { codeName: "orderId", label: "Order ID", parentId: "orderForm" },
+          },
+          {
+            id: "workflow-1",
+            name: "createWorkflow",
+            arguments: {
+              workflowCodeName: "submitOrder",
+              triggerComponentCodeName: "orderForm",
+              triggerEventKey: "onSubmit",
+            },
+          },
+          {
+            id: "save-1",
+            name: "addSaveToTableAction",
+            arguments: {
+              workflowCodeName: "submitOrder",
+              nodeId: "saveOrder",
+              sourceFormComponentCodeName: "orderForm",
+              catalog: "main",
+              schema: "default",
+              table: "orders",
+              columnMappingsJson: JSON.stringify([
+                { formChildComponentCodeName: "orderId", targetColumnName: "order_id" },
+              ]),
+            },
+          },
+        ]);
+      }
+      return createTextStreamResponse("Created the order form with mappings.");
+    },
+  } as unknown as AiBuilderWorkspaceClient;
+  const service = createService({ workspaceClient });
+  const prepared = await service.prepare(CALLER, "request-1", "project-1", createRequest());
+  const events: AiBuilderEvent[] = [];
+  await prepared.execute(new AbortController().signal, async (event) => {
+    events.push(event);
+  });
+
+  const result = events.find((event) => event.event === "result");
+  assert.ok(result?.event === "result");
+  assert.equal(result.data.outcome, "completed");
+  assert.equal(
+    Array.isArray(result.data.proposal?.workflow.workflows[0]?.nodes[0]?.params.columnMappings)
+      ? result.data.proposal?.workflow.workflows[0]?.nodes[0]?.params.columnMappings.length
+      : 0,
+    1,
+  );
+});
+
 test("AiBuilderService_RejectsStaleProjectBeforeContactingEndpoint", async () => {
   let endpointListCount = 0;
   const workspaceResources = {

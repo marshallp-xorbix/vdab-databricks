@@ -180,6 +180,13 @@ test("AiBuilderCanvasSession_BuildsShipmentInspectionAppWithValidBindings", () =
     catalog: "dbdemos",
     schema: "vdab",
     table: "shipment_inspection",
+    columnMappingsJson: JSON.stringify([
+      { formChildComponentCodeName: "shipmentId", targetColumnName: "shipment_id" },
+      { formChildComponentCodeName: "supplierName", targetColumnName: "supplier_name" },
+      { formChildComponentCodeName: "inspectionDate", targetColumnName: "inspection_date" },
+      { formChildComponentCodeName: "defectCategory", targetColumnName: "defect_category" },
+      { formChildComponentCodeName: "inspectionNotes", targetColumnName: "inspection_notes" },
+    ]),
   }), "saveInspection");
   assert.equal(session.executeTool("createWorkflow", {
     workflowCodeName: "openRecentInspectionsModal",
@@ -230,6 +237,109 @@ test("AiBuilderCanvasSession_BuildsShipmentInspectionAppWithValidBindings", () =
   assert.equal(
     proposal.components.find((component) => component.codeName === "inspectionForm")?.children.length,
     5,
+  );
+  const saveNode = proposal.workflow.workflows
+    .find((workflow) => workflow.codeName === "submitInspectionForm")
+    ?.nodes.find((node) => node.id === "saveInspection");
+  assert.equal(saveNode?.actionType, "saveToTable");
+  assert.equal(Array.isArray(saveNode?.params.columnMappings) ? saveNode.params.columnMappings.length : 0, 5);
+});
+
+test("AiBuilderCanvasSession_RejectsInvalidSaveToTableColumnMappingsJson", () => {
+  const session = new AiBuilderCanvasSession({
+    components: [],
+    workflow: { version: 1, workflows: [] },
+    customModulesSource: DEFAULT_CUSTOM_MODULES_SOURCE,
+  }, definitions);
+  assert.equal(session.executeTool("addForm", {
+    codeName: "orderForm",
+    submitButtonText: "Submit",
+  }), "orderForm");
+  assert.equal(session.executeTool("addTextInput", {
+    codeName: "orderId",
+    label: "Order ID",
+    parentId: "orderForm",
+  }), "orderId");
+  assert.equal(session.executeTool("createWorkflow", {
+    workflowCodeName: "submitOrder",
+    triggerComponentCodeName: "orderForm",
+    triggerEventKey: "onSubmit",
+  }), "submitOrder");
+  assert.match(
+    session.executeTool("addSaveToTableAction", {
+      workflowCodeName: "submitOrder",
+      nodeId: "saveOrder",
+      sourceFormComponentCodeName: "orderForm",
+      catalog: "main",
+      schema: "default",
+      table: "orders",
+      columnMappingsJson: JSON.stringify([
+        { formChildComponentCodeName: "missingField", targetColumnName: "order_id" },
+      ]),
+    }),
+    /ERROR: columnMappingsJson form child 'missingField'/,
+  );
+});
+
+test("AiBuilderCanvasSession_SynchronizesBuildSqlPlaceholdersFromComponentCodeNames", () => {
+  const session = new AiBuilderCanvasSession({
+    components: [],
+    workflow: { version: 1, workflows: [] },
+    customModulesSource: DEFAULT_CUSTOM_MODULES_SOURCE,
+  }, definitions);
+  assert.equal(session.executeTool("addTextInput", {
+    codeName: "customerName",
+    label: "Customer",
+  }), "customerName");
+  assert.equal(session.executeTool("addButton", {
+    codeName: "runQuery",
+    label: "Run",
+  }), "runQuery");
+  assert.equal(session.executeTool("createWorkflow", {
+    workflowCodeName: "lookupCustomer",
+    triggerComponentCodeName: "runQuery",
+    triggerEventKey: "onClick",
+  }), "lookupCustomer");
+  assert.equal(session.executeTool("addBuildSqlAction", {
+    workflowCodeName: "lookupCustomer",
+    nodeId: "buildCustomerSql",
+    sqlTemplate: "SELECT * FROM customers WHERE name = {customerName}",
+    sqlSourceKind: "unityCatalogTable",
+  }), "buildCustomerSql");
+
+  const proposal = session.buildProposal(1, definitions);
+  const buildNode = proposal.workflow.workflows[0]?.nodes[0];
+  assert.equal(buildNode?.actionType, "buildSql");
+  assert.deepEqual(buildNode?.params.placeholders, [{
+    token: "customerName",
+    componentKey: "customerName",
+    valueType: "string",
+    formatHint: "sqlStringLiteral",
+  }]);
+});
+
+test("AiBuilderCanvasSession_RejectsBuildSqlTokensWithoutMatchingComponents", () => {
+  const session = new AiBuilderCanvasSession({
+    components: [],
+    workflow: { version: 1, workflows: [] },
+    customModulesSource: DEFAULT_CUSTOM_MODULES_SOURCE,
+  }, definitions);
+  assert.equal(session.executeTool("addButton", {
+    codeName: "runQuery",
+    label: "Run",
+  }), "runQuery");
+  assert.equal(session.executeTool("createWorkflow", {
+    workflowCodeName: "lookupCustomer",
+    triggerComponentCodeName: "runQuery",
+    triggerEventKey: "onClick",
+  }), "lookupCustomer");
+  assert.match(
+    session.executeTool("addBuildSqlAction", {
+      workflowCodeName: "lookupCustomer",
+      nodeId: "buildCustomerSql",
+      sqlTemplate: "SELECT * FROM customers WHERE name = {missingToken}",
+    }),
+    /ERROR: BuildSql template tokens could not be resolved/,
   );
 });
 

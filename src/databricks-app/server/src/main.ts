@@ -184,6 +184,8 @@ async function start(): Promise<void> {
           workspaceExecutionResourcesService,
           workspaceLakebaseResourcesService,
         ),
+        workspaceLakebaseProvisionedResourcesService,
+        workspaceLakebaseResourcesService,
       )
     : undefined;
   const httpApp = createHttpApp({

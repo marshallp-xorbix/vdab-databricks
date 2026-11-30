@@ -10,6 +10,8 @@ import type {
 import { readAiBuilderInput } from "./ai-builder-input.ts";
 import { buildAiBuilderMessages } from "./ai-builder-prompt.ts";
 import type { AiBuilderResourceContextService } from "./ai-builder-resource-context.ts";
+import { validateAiBuilderRunnableWorkflows } from "./ai-builder-runnable-workflow-validation.ts";
+import { enrichAiBuilderSaveToTableMappings } from "./ai-builder-save-to-table-enrichment.ts";
 import { readAiBuilderCompletion } from "./ai-builder-stream.ts";
 import { AI_BUILDER_TOOL_NAMES } from "./ai-builder-tool.ts";
 import { buildAiBuilderToolProgressMessage } from "./ai-builder-tool-progress.ts";
@@ -21,6 +23,8 @@ import type { ProjectCustomModulesService } from "./db/project-custom-modules-se
 import type { ProjectComponentsService } from "./db/project-components-service.ts";
 import type { ProjectService } from "./db/project-service.ts";
 import type { ProjectWorkflowService } from "./db/project-workflow-service.ts";
+import type { WorkspaceLakebaseProvisionedResourcesService } from "./workspace-lakebase-provisioned-resources-service.ts";
+import type { WorkspaceLakebaseResourcesService } from "./workspace-lakebase-resources-service.ts";
 import type { WorkspaceResourcesService } from "./workspace-resources-service.ts";
 
 const MAX_TOOL_ROUNDS = 14;
@@ -40,6 +44,8 @@ export class AiBuilderService {
   private readonly workflows: ProjectWorkflowService;
   private readonly customModules: ProjectCustomModulesService;
   private readonly workspaceResources: WorkspaceResourcesService;
+  private readonly lakebaseProvisionedResources: WorkspaceLakebaseProvisionedResourcesService | undefined;
+  private readonly lakebaseResources: WorkspaceLakebaseResourcesService | undefined;
   private readonly componentRegistry: ComponentRegistryService;
   private readonly workspaceClient: AiBuilderModelClient;
   private readonly resourceContext: AiBuilderResourceContextService;
@@ -53,6 +59,8 @@ export class AiBuilderService {
     componentRegistry: ComponentRegistryService,
     workspaceClient: AiBuilderModelClient,
     resourceContext: AiBuilderResourceContextService,
+    lakebaseProvisionedResources?: WorkspaceLakebaseProvisionedResourcesService,
+    lakebaseResources?: WorkspaceLakebaseResourcesService,
   ) {
     this.projects = projects;
     this.components = components;
@@ -62,6 +70,8 @@ export class AiBuilderService {
     this.componentRegistry = componentRegistry;
     this.workspaceClient = workspaceClient;
     this.resourceContext = resourceContext;
+    this.lakebaseProvisionedResources = lakebaseProvisionedResources;
+    this.lakebaseResources = lakebaseResources;
   }
 
   async prepare(
@@ -167,6 +177,7 @@ export class AiBuilderService {
       latestAssistantMessage = completion.assistantMessage.trim() || latestAssistantMessage;
 
       if (completion.toolCalls.length === 0) {
+        await this.enrichSaveToTableMappings(caller, session, signal);
         const finalized = this.finalizeWithoutTools(
           session,
           input,
@@ -194,6 +205,8 @@ export class AiBuilderService {
               "VALIDATION_FAILED: The draft changes are invalid and were not applied.",
               `Detail: ${finalized.validationDetail}`,
               "Fix the draft with tools. Form children may only be input fields; FileUpload, Button, and DataWindow must be Form siblings; Modals stay root-level; volume bindings need valueType file and filePath; table bindings must not include resourceKey on the component resource.",
+              "SaveToTable requires columnMappingsJson with at least one {formChildComponentCodeName, targetColumnName} when auto-map cannot infer columns.",
+              "BuildSql templates that use {token} placeholders must resolve every token via placeholdersJson or matching component codeNames.",
               "Do not claim success until tools repair the draft.",
             ].join("\n"),
           });
@@ -223,10 +236,29 @@ export class AiBuilderService {
       }
     }
 
+    await this.enrichSaveToTableMappings(caller, session, signal);
     await emit({
       event: "result",
       data: this.finalizeAfterMaxRounds(session, input, definitions, latestAssistantMessage),
     });
+  }
+
+  private async enrichSaveToTableMappings(
+    caller: CallerIdentity,
+    session: AiBuilderCanvasSession,
+    signal: AbortSignal,
+  ): Promise<void> {
+    if (!session.hasChanges() || session.listEmptySaveToTableTargets().length === 0) {
+      return;
+    }
+    await enrichAiBuilderSaveToTableMappings(
+      session,
+      caller,
+      signal,
+      this.workspaceResources,
+      this.lakebaseProvisionedResources,
+      this.lakebaseResources,
+    );
   }
 
   private async applyToolCalls(
@@ -316,6 +348,7 @@ export class AiBuilderService {
   ): AiBuilderFinalizeResult {
     try {
       const proposal = session.buildProposal(input.version, definitions);
+      validateAiBuilderRunnableWorkflows(proposal);
       return {
         assistantMessage: (assistantMessage || "Applied the requested project changes.").slice(0, 4_000),
         proposal,

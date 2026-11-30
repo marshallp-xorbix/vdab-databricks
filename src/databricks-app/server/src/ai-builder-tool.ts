@@ -282,12 +282,12 @@ export const AI_BUILDER_TOOLS = [
     nodeId: stringProp("Unique action id"),
     modalCodeName: stringProp("Modal component codeName"),
   }, ["workflowCodeName", "nodeId", "modalCodeName"]),
-  tool("addBuildSqlAction", "Add a buildSql action.", {
+  tool("addBuildSqlAction", "Add a buildSql action. Every {token} in sqlTemplate must resolve to a component codeName.", {
     workflowCodeName: stringProp("Workflow codeName"),
     nodeId: stringProp("Unique action id"),
-    sqlTemplate: stringProp("SQL template"),
+    sqlTemplate: stringProp("SQL template using {token} placeholders"),
     sqlSourceKind: stringProp("unityCatalogTable, lakebaseProvisionedDatabase, or lakebaseAutoscaling"),
-    placeholdersJson: stringProp("JSON array of placeholders"),
+    placeholdersJson: stringProp("JSON array of {token, componentCodeName, valueType?, formatHint?}; required when tokens do not match component codeNames"),
   }, ["workflowCodeName", "nodeId", "sqlTemplate"]),
   tool("addRunSqlAction", "Add a runSql action referencing a prior buildSql node.", {
     workflowCodeName: stringProp("Workflow codeName"),
@@ -301,15 +301,18 @@ export const AI_BUILDER_TOOLS = [
     targetComponentCodeName: stringProp("Target component codeName"),
     bindingType: stringProp("unityCatalogTable or chartData"),
   }, ["workflowCodeName", "nodeId", "runSqlNodeId", "targetComponentCodeName"]),
-  tool("addSaveToTableAction", "Save a Form to a Unity Catalog table.", {
+  tool("addSaveToTableAction", "Save a Form to a Unity Catalog table. Pass columnMappingsJson whenever the user names field-to-column mappings.", {
     workflowCodeName: stringProp("Workflow codeName"),
     nodeId: stringProp("Unique action id"),
     sourceFormComponentCodeName: stringProp("Form codeName"),
     catalog: stringProp("Catalog"),
     schema: stringProp("Schema"),
     table: stringProp("Table"),
+    columnMappingsJson: stringProp(
+      "JSON array of {formChildComponentCodeName, targetColumnName}. Required for a runnable save when auto-map cannot infer columns.",
+    ),
   }, ["workflowCodeName", "nodeId", "sourceFormComponentCodeName", "catalog", "schema", "table"]),
-  tool("addSaveToLakebaseProvisionedAction", "Save a Form to Lakebase Provisioned.", {
+  tool("addSaveToLakebaseProvisionedAction", "Save a Form to Lakebase Provisioned. Pass columnMappingsJson whenever the user names field-to-column mappings.", {
     workflowCodeName: stringProp("Workflow codeName"),
     nodeId: stringProp("Unique action id"),
     sourceFormComponentCodeName: stringProp("Form codeName"),
@@ -318,8 +321,11 @@ export const AI_BUILDER_TOOLS = [
     catalog: stringProp("Catalog"),
     schema: stringProp("Schema"),
     table: stringProp("Table"),
+    columnMappingsJson: stringProp(
+      "JSON array of {formChildComponentCodeName, targetColumnName}. Required for a runnable save when auto-map cannot infer columns.",
+    ),
   }, ["workflowCodeName", "nodeId", "sourceFormComponentCodeName", "instanceName", "database", "catalog", "schema", "table"]),
-  tool("addSaveToLakebaseAutoscalingAction", "Save a Form to Lakebase Autoscaling.", {
+  tool("addSaveToLakebaseAutoscalingAction", "Save a Form to Lakebase Autoscaling. Pass columnMappingsJson whenever the user names field-to-column mappings.", {
     workflowCodeName: stringProp("Workflow codeName"),
     nodeId: stringProp("Unique action id"),
     sourceFormComponentCodeName: stringProp("Form codeName"),
@@ -330,6 +336,9 @@ export const AI_BUILDER_TOOLS = [
     catalog: stringProp("Catalog"),
     schema: stringProp("Schema"),
     table: stringProp("Table"),
+    columnMappingsJson: stringProp(
+      "JSON array of {formChildComponentCodeName, targetColumnName}. Required for a runnable save when auto-map cannot infer columns.",
+    ),
   }, ["workflowCodeName", "nodeId", "sourceFormComponentCodeName", "projectId", "branchId", "endpointId", "database", "catalog", "schema", "table"]),
   tool("addStartDatabricksJobAction", "Start a Databricks Job.", {
     workflowCodeName: stringProp("Workflow codeName"),
