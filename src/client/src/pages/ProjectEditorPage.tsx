@@ -206,8 +206,6 @@ function ProjectEditorPageContent({
         replaceWorkflowMutation.isPending ||
         replaceCustomModulesMutation.isPending
       }
-      hasUnsavedChanges={editor.isDirty}
-      isCustomModulesDirty={isCustomModulesDirty}
       deploymentSettings={editor.deploymentSettings}
       components={editor.components}
       isAiOpen={showAiChat}

@@ -14,8 +14,6 @@ interface IProjectEditorToolbarProps {
   canSave: boolean;
   saveDisabledReason?: string;
   isSaving: boolean;
-  hasUnsavedChanges: boolean;
-  isCustomModulesDirty: boolean;
   deploymentSettings: IProjectDeploymentSettings | null;
   components: readonly IProjectComponent[];
   isAiOpen: boolean;
@@ -33,8 +31,6 @@ function ProjectEditorToolbar({
   canSave,
   saveDisabledReason,
   isSaving,
-  hasUnsavedChanges,
-  isCustomModulesDirty,
   deploymentSettings,
   components,
   isAiOpen,
@@ -93,8 +89,6 @@ function ProjectEditorToolbar({
           projectId={projectId}
           canEdit={canEdit}
           isSaving={isSaving}
-          hasUnsavedChanges={hasUnsavedChanges}
-          isCustomModulesDirty={isCustomModulesDirty}
           deploymentSettings={deploymentSettings}
           components={components}
           onSave={onSaveForDeploy}

@@ -62,7 +62,7 @@ function ProjectManagementProjectCard({
         toast({
           title: "Deployment started",
           description:
-            "The App upload started, but its page is not available yet. Open the builder and use Open app when it comes online.",
+            "The App upload started, but the Databricks Apps page could not be opened. Open it from the workspace Apps list.",
         });
       }
     } catch (error) {

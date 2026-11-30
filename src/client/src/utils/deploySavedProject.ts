@@ -1,18 +1,15 @@
 import { startProjectDeployment } from "../api/projectDeploymentsApi";
-import { getWorkspaceApp } from "../api/workspaceAppsApi";
+import { getWorkspaceSession } from "../api/workspaceSessionApi";
 import type {
   IWorkspaceSecretResourceSelection,
   ProjectChildAppMode,
 } from "../models/ProjectDeployments";
 
-const APP_URL_ATTEMPTS = 30;
-const APP_URL_DELAY_MS = 2_000;
-
 export type DeploySavedProjectResult =
   | { status: "opened"; url: string }
   | { status: "started_without_url" };
 
-/** Uploads the saved snapshot and opens the child App in a new tab when ready. */
+/** Uploads the saved snapshot and opens the Databricks Apps details page. */
 export async function deploySavedProjectAndOpen(input: {
   projectId: string;
   mode: ProjectChildAppMode;
@@ -27,23 +24,38 @@ export async function deploySavedProjectAndOpen(input: {
     confirmOverwrite: true,
     secretResources: input.secretResources ?? [],
   });
-  const url = await waitForAppUrl(input.appName);
+  const url = await resolveDatabricksAppDetailsUrl(input.appName);
   if (!url) return { status: "started_without_url" };
   window.open(url, "_blank", "noopener,noreferrer");
   return { status: "opened", url };
 }
 
-async function waitForAppUrl(appName: string): Promise<string | null> {
-  for (let attempt = 0; attempt < APP_URL_ATTEMPTS; attempt += 1) {
-    const app = await getWorkspaceApp(appName);
-    if (app.url) return app.url;
-    await delay(APP_URL_DELAY_MS);
+/** Builds the workspace UI URL for a Databricks App details page. */
+export function buildDatabricksAppDetailsUrl(
+  workspaceHost: string,
+  appName: string,
+  workspaceId?: string | null,
+): string {
+  const page = new URL(
+    `/apps/${encodeURIComponent(appName)}`,
+    normalizeWorkspaceHost(workspaceHost),
+  );
+  if (workspaceId) {
+    page.searchParams.set("o", workspaceId);
   }
-  return null;
+  return page.href;
 }
 
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
+async function resolveDatabricksAppDetailsUrl(
+  appName: string,
+): Promise<string | null> {
+  const session = await getWorkspaceSession();
+  const host = session.workspace.host?.trim();
+  if (!host) return null;
+  return buildDatabricksAppDetailsUrl(host, appName, session.workspace.id);
+}
+
+function normalizeWorkspaceHost(workspaceHost: string): string {
+  const trimmed = workspaceHost.trim();
+  return trimmed.includes("://") ? trimmed : `https://${trimmed}`;
 }

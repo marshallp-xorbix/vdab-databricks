@@ -17,21 +17,17 @@ interface IProjectDeployButtonProps {
   projectId: string;
   canEdit: boolean;
   isSaving: boolean;
-  hasUnsavedChanges: boolean;
-  isCustomModulesDirty: boolean;
   deploymentSettings: IProjectDeploymentSettings | null;
   components: readonly IProjectComponent[];
   onSave: () => Promise<boolean>;
   className?: string;
 }
 
-/** Saves the draft when needed, deploys the saved snapshot, and opens the child App page. */
+/** Saves the draft, deploys the saved snapshot, and opens the Databricks Apps details page. */
 function ProjectDeployButton({
   projectId,
   canEdit,
   isSaving,
-  hasUnsavedChanges,
-  isCustomModulesDirty,
   deploymentSettings,
   components,
   onSave,
@@ -50,6 +46,16 @@ function ProjectDeployButton({
 
   async function deploy(): Promise<void> {
     if (!canEdit || isSaving || isDeploying || !deploymentSettings) return;
+    const saved = await onSave();
+    if (!saved) {
+      toast({
+        title: "Save failed",
+        description:
+          "The project could not be saved, so deployment did not start.",
+        variant: "destructive",
+      });
+      return;
+    }
     if (missingTarget) {
       navigate(`/apps/${projectId}?section=settings&focus=deployment-target`);
       toast({
@@ -58,18 +64,6 @@ function ProjectDeployButton({
           "Set the child App name, then choose Deploy again. Leave the workspace folder blank to use the default VDAB folder.",
       });
       return;
-    }
-    if (hasUnsavedChanges || isCustomModulesDirty) {
-      const saved = await onSave();
-      if (!saved) {
-        toast({
-          title: "Save failed",
-          description:
-            "The project could not be saved, so deployment did not start.",
-          variant: "destructive",
-        });
-        return;
-      }
     }
     let readiness = readinessQuery.data;
     try {
@@ -120,7 +114,7 @@ function ProjectDeployButton({
         toast({
           title: "Deployment started",
           description:
-            "The App upload started, but its page is not available yet. Use Open app when it comes online.",
+            "The App upload started, but the Databricks Apps page could not be opened. Open it from the workspace Apps list.",
         });
       }
     } catch (error) {

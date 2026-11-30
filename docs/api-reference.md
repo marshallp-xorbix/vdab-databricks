@@ -228,7 +228,7 @@ Project create and metadata update accept optional `deploymentSettings: { mode: 
 
 Serving endpoint summaries include optional `task` metadata. AI Builder excludes known non-chat tasks from its picker and rejects them server-side with `422 ai_endpoint_chat_required`. Ready endpoints without task metadata remain selectable for compatible custom chat endpoints.
 
-Workspace App summaries include optional `url` runtime metadata. VDAB accepts only credential-free HTTPS URLs on the Databricks Apps domain whose host matches the returned App name, with no query, fragment, custom port, or non-root path. Dashboard and toolbar runtime links use this validated URL; project editor navigation remains separate.
+Workspace App summaries include optional `url` runtime metadata. VDAB accepts only credential-free HTTPS URLs on the Databricks Apps domain whose host matches the returned App name, with no query, fragment, custom port, or non-root path. Dashboard and toolbar **Open app** links use this validated URL. Deploy opens the workspace Databricks Apps details page (`/apps/{appName}`) from the trusted session host instead of waiting for the runtime URL; project editor navigation remains separate.
 
 Workflow action IDs and their route/data references are stable resource keys, including digit-prefixed UUIDs produced by the visual editor. Workflow code names, function names, and event keys retain their identifier validation.
 

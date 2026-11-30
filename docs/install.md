@@ -202,7 +202,7 @@ The setup diagnostics page may say it cannot verify consent if the workspace blo
 
 ### Deploy and run the generated child App
 
-1. Select **Deploy** in the builder header or on an Apps card. VDAB saves the current draft, writes the generated source to `<workspacePath>/.vdab/deployments/<projectId>/<deploymentId>`, and starts the Databricks App deployment. When the App URL is available, the current window opens that App page.
+1. Select **Deploy** in the builder header or on an Apps card. VDAB saves the current draft first (same as **Save**), writes the generated source to `<workspacePath>/.vdab/deployments/<projectId>/<deploymentId>`, and starts the Databricks App deployment. It then opens the Databricks Apps details page for that child App so you can watch deployment status. Use **Open app** in the builder when the runtime URL is ready.
 2. If the child App name is missing, Deploy opens App Details and focuses that field (workspace folder may stay blank for the default VDAB path). Genie Chat and Model Chat block deploy until each component is bound to a matching App resource under **Settings → Resources** (Genie space or serving endpoint with CAN_QUERY/CAN_MANAGE). File Upload requires the child App `files` scope—see Deployment readiness. **Settings → Deployment** remains the place for history, retry, and rollback. Start Databricks Job workflows deploy with the other workflow actions.
 3. Return to VDAB's Apps dashboard to check the child App status. **Open** launches the live App URL, **Edit** reopens Settings, and **Deploy** starts the same deployment.
 
