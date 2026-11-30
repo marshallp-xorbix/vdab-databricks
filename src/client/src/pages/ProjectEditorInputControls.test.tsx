@@ -26,9 +26,10 @@ describe("ProjectEditorPage", () => {
     await user.click(await screen.findByRole("button", { name: "Add Dropdown" }));
     await user.clear(await screen.findByLabelText("Label"));
     await user.type(screen.getByLabelText("Label"), "Department");
-    fireEvent.change(screen.getByLabelText("Options (one per line)"), {
-      target: { value: "Sales\nFinance" },
-    });
+    await user.clear(screen.getByLabelText("Option 1"));
+    await user.type(screen.getByLabelText("Option 1"), "Sales");
+    await user.clear(screen.getByLabelText("Option 2"));
+    await user.type(screen.getByLabelText("Option 2"), "Finance");
     await user.click(screen.getByRole("combobox", { name: "Default option" }));
     await user.click(await screen.findByRole("option", { name: "Finance" }));
     await user.clear(screen.getByLabelText("Placeholder"));
@@ -68,7 +69,8 @@ describe("ProjectEditorPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Select Dropdown: dropdown1" }));
     expect(await screen.findByLabelText("Label")).toHaveValue("Department");
-    expect(screen.getByLabelText("Options (one per line)")).toHaveValue("Sales\nFinance");
+    expect(screen.getByLabelText("Option 1")).toHaveValue("Sales");
+    expect(screen.getByLabelText("Option 2")).toHaveValue("Finance");
     expect(screen.getByRole("combobox", { name: "Default option" }))
       .toHaveTextContent("Finance");
     expect(screen.getByRole("switch", { name: "Allow multiple selections" }))

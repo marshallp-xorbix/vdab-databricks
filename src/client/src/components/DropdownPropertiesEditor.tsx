@@ -3,6 +3,7 @@ import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Switch } from "./ui/switch";
 import { Textarea } from "./ui/textarea";
+import DropdownOptionsListEditor from "./DropdownOptionsListEditor";
 import type { ProjectJsonObject } from "../models/ProjectComponents";
 
 interface IDropdownPropertiesEditorProps {
@@ -19,7 +20,6 @@ function DropdownPropertiesEditor({
   onChange,
 }: Readonly<IDropdownPropertiesEditorProps>) {
   const labelId = `dropdown-label-${componentKey}`;
-  const optionsId = `dropdown-options-${componentKey}`;
   const defaultValueId = `dropdown-default-${componentKey}`;
   const placeholderId = `dropdown-placeholder-${componentKey}`;
   const helpId = `dropdown-help-${componentKey}`;
@@ -39,13 +39,12 @@ function DropdownPropertiesEditor({
     onChange({ ...properties, [propertyName]: value });
   }
 
-  function changeOptions(value: string) {
-    const nextOptions = parseOptions(value);
+  function changeOptions(nextOptions: Array<{ value: string }>) {
     const nextOptionValues = nextOptions.map((option) => option.value);
     const currentDefaultValue = readText(properties.defaultValue, "");
     const nextDefaultValue = nextOptionValues.includes(currentDefaultValue)
       ? currentDefaultValue
-      : properties.multiselect === true ? "" : nextOptionValues[0] ?? "";
+      : properties.multiselect === true ? "" : nextOptionValues.find((value) => value.length > 0) ?? "";
 
     onChange({
       ...properties,
@@ -81,27 +80,15 @@ function DropdownPropertiesEditor({
           onChange={(event) => changeProperty("label", event.target.value)}
         />
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor={optionsId}>Options (one per line)</Label>
-        <Textarea
-          id={optionsId}
-          name="options"
-          rows={5}
-          maxLength={10_000}
-          value={options.map((option) => option.value).join("\n")}
-          onChange={(event) => changeOptions(event.target.value)}
-        />
-        <p className="text-xs text-muted-foreground">
-          Each non-empty line becomes an option.
-        </p>
-      </div>
+      <DropdownOptionsListEditor
+        componentKey={componentKey}
+        options={options}
+        onChange={changeOptions}
+      />
       <div className="grid gap-2">
         <Label htmlFor={defaultValueId}>Default option</Label>
-        {options.length > 0 ? (
-          <Select
-            value={defaultValue}
-            onValueChange={changeDefaultOption}
-          >
+        {options.some((option) => option.value.length > 0) ? (
+          <Select value={defaultValue} onValueChange={changeDefaultOption}>
             <SelectTrigger id={defaultValueId} aria-label="Default option">
               <SelectValue />
             </SelectTrigger>
@@ -110,9 +97,11 @@ function DropdownPropertiesEditor({
                 <SelectItem value={noSelectionValue}>No default selection</SelectItem>
               )}
               {options.map((option, index) => (
-                <SelectItem key={index} value={String(index)}>
-                  {option.value}
-                </SelectItem>
+                option.value.length > 0 ? (
+                  <SelectItem key={index} value={String(index)}>
+                    {option.value}
+                  </SelectItem>
+                ) : null
               ))}
             </SelectContent>
           </Select>
@@ -177,12 +166,6 @@ function isDropdownOption(value: unknown): value is { value: string } {
     value !== null &&
     "value" in value &&
     typeof value.value === "string";
-}
-
-function parseOptions(value: string): Array<{ value: string }> {
-  return value.split(/\r?\n/)
-    .filter((option) => option.length > 0)
-    .map((option) => ({ value: option }));
 }
 
 function createNoSelectionValue(componentKey: string): string {
