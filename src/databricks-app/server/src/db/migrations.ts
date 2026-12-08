@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import type { SqlClient, SqlPool } from "./sql.ts";
+import { withTransientDatabaseRetry } from "./transient-database-error.ts";
 
 const MIGRATION_LOCK_ID = 7_221_026_016;
 const MIGRATION_DIRECTORY = resolve(import.meta.dirname, "migrations");
@@ -16,12 +17,11 @@ export const LAKEBASE_MIGRATION_FILES = [
   "007_deployment_app_resources.sql",
   "008_project_deployment_settings.sql",
 ] as const;
-const MIGRATION_RETRY_DELAYS_MS = [1_000, 2_000, 4_000] as const;
 
 /** Applies the append-only schema set transactionally under a database lock. */
 export async function runLakebaseMigrations(
   pool: SqlPool,
-  sleep: (delayMs: number) => Promise<void> = delay,
+  sleep?: (delayMs: number) => Promise<void>,
 ): Promise<void> {
   const migrations = await Promise.all(
     LAKEBASE_MIGRATION_FILES.map(async (fileName) => ({
@@ -31,7 +31,7 @@ export async function runLakebaseMigrations(
   );
 
   for (const migration of migrations) {
-    await withConnectionRetry(
+    await withTransientDatabaseRetry(
       () => applyMigration(pool, migration.id, migration.sql),
       sleep,
     );
@@ -86,30 +86,6 @@ async function applyMigration(
   }
 }
 
-async function withConnectionRetry(
-  operation: () => Promise<void>,
-  sleep: (delayMs: number) => Promise<void>,
-): Promise<void> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      await operation();
-      return;
-    } catch (error) {
-      const delayMs = MIGRATION_RETRY_DELAYS_MS[attempt];
-
-      if (delayMs === undefined) {
-        throw error;
-      }
-
-      if (!isTransientDatabaseError(error)) {
-        throw error;
-      }
-
-      await sleep(delayMs);
-    }
-  }
-}
-
 async function rollback(client: SqlClient): Promise<void> {
   try {
     await client.query("ROLLBACK");
@@ -120,24 +96,6 @@ async function rollback(client: SqlClient): Promise<void> {
 
 function checksum(value: string): string {
   return createHash("sha256").update(value).digest("hex");
-}
-
-function isTransientDatabaseError(error: unknown): boolean {
-  if (typeof error !== "object" || error === null || !("code" in error)) {
-    return false;
-  }
-
-  const code = error.code;
-
-  return (
-    typeof code === "string" &&
-    (/^08/.test(code) ||
-      ["57P01", "57P03", "53300", "ECONNRESET", "ETIMEDOUT"].includes(code))
-  );
-}
-
-function delay(delayMs: number): Promise<void> {
-  return new Promise((resolveDelay) => setTimeout(resolveDelay, delayMs));
 }
 
 interface MigrationRow extends Record<string, unknown> {

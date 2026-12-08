@@ -41,6 +41,14 @@ export function createProvisionedPostgresConnection(
     idleTimeoutMillis: POSTGRES_TIMEOUT_MS,
   };
   const pool = new Pool(config);
+  pool.on("error", (error) => {
+    process.stdout.write(
+      `${JSON.stringify({
+        event: "lakebase.provisioned.pool.idle_client_error",
+        detail: error instanceof Error ? error.message : "unknown pool error",
+      })}\n`,
+    );
+  });
   return {
     query: async (statement, parameters) => (await pool.query(statement, [...parameters])).rows,
     close: async () => pool.end(),

@@ -10,11 +10,7 @@ import {
 } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SettingsProvider } from "./context/SettingsContext";
-import {
-  DEFAULT_THEME,
-  THEME_STORAGE_KEY,
-  ThemeProvider,
-} from "./context/ThemeContext";
+import { DEFAULT_THEME, ThemeProvider } from "./context/ThemeContext";
 import { Toaster } from "./components/ui/toaster";
 import appStylesHref from "./App.css?url";
 
@@ -25,9 +21,6 @@ import type { Route } from "./+types/root";
 export const links: Route.LinksFunction = () => [
   { rel: "stylesheet", href: appStylesHref },
 ];
-
-/** Resolves the theme before first paint; ThemeProvider reads the result off the class. */
-const themeInitScript = `(function(){var k=${JSON.stringify(THEME_STORAGE_KEY)},d=${JSON.stringify(DEFAULT_THEME)},t;try{t=localStorage.getItem(k);}catch(e){}if(t!=="light"&&t!=="dark")t=d;var el=document.documentElement;el.classList.remove("light","dark");el.classList.add(t);el.style.colorScheme=t;})();`;
 
 const queryClientOptions = {
   defaultOptions: {
@@ -50,7 +43,7 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
         <link rel="icon" type="image/svg+xml" href="/favicon.ico" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Visual Databricks App Builder - Xorbix</title>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script src="/theme-init.js" />
         <Meta />
         <Links />
       </head>

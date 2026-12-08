@@ -107,7 +107,8 @@ If your workspace enforces a **Serverless Egress Gateway (SEG) / Network Policy*
 
 ## 6. Monitoring, Cost, and Observability
 
-- **Health checks:** Monitor Databricks Apps `app_status.state` and `compute_status.state` via the Databricks Apps UI/REST API, and process liveness via `GET /api/health/live` (returns HTTP `200 {"status": "ok"}`). *(A database readiness probe `/api/health/ready` and native OpenTelemetry UC export are planned in [Marketplace readiness](marketplace-readiness.md).)*
+- **Health checks:** Monitor Databricks Apps `app_status.state` and `compute_status.state` via the Databricks Apps UI/REST API, process liveness via `GET /api/health/live`, and Lakebase readiness via `GET /api/health/ready`. *(Native OpenTelemetry UC export still requires dependency approval before enablement; see [Marketplace readiness](marketplace-readiness.md).)*
+- **Lakebase schema grant:** Use the companion SQL in [marketplace-setup.sql](marketplace-setup.sql) (or the listing setup notebook) to grant `USAGE, CREATE ON SCHEMA public` to the App service principal before first startup.
 - **Compute costs:** Databricks Apps bills per provisioned compute hour while running (`0.5` DBU/hr for `Medium`, `1` DBU/hr for `Large`, `3` DBU/hr for `XLarge`, scaling linearly across `1–5` instances if horizontal scaling is enabled). Stop idle non-production instances or size to `Medium` when concurrency is light.
 - **Telemetry costs (optional):** When Databricks Apps Telemetry to Unity Catalog (`otel_logs`, `otel_spans`, `otel_metrics`) is enabled on the App, ingestion is billed separately under Lakeflow Connect / Zerobus Ingest ("Jobs Serverless" SKU). Track both compute and telemetry spend in `system.billing.usage`.
 

@@ -43,6 +43,7 @@ export interface ProjectAuditEvent {
   actorId: string;
   action: string;
   requestId: string;
+  databricksRequestId?: string | null;
   parameterizeOutcome?: boolean;
   metadata?: Record<string, unknown>;
 }

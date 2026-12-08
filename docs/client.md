@@ -37,6 +37,6 @@ node node_modules/typescript/bin/tsc --noEmit
 - User-triggered workspace operations use the caller's forwarded authorization and fail closed on denial.
 - Keep workspace hosts, user tokens, App secrets, and Lakebase credentials out of client code and browser storage.
 - Do not add dependencies without the review and approval process in [AGENTS.md](../AGENTS.md).
-- Note on Content Security Policy (CSP): `src/client/src/root.tsx` currently injects a small inline pre-paint theme script; removing or hashing/noncing it is tracked in [Marketplace and Well-Architected readiness](marketplace-readiness.md) before enabling strict `script-src` CSP headers.
+- Pre-paint theme resolution loads `/theme-init.js` from `src/client/public/theme-init.js` so the Node server can enforce `Content-Security-Policy` with `script-src 'self'`.
 
 Product setup and deployment are documented in [the documentation index](README.md). The [API reference](api-reference.md) documents the browser contract.

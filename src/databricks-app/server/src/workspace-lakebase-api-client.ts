@@ -1,6 +1,10 @@
 import type { CallerIdentity } from "./contracts.ts";
 import { ApplicationError } from "./application-error.ts";
 import {
+  fetchIdempotentGetWithRetry,
+  mapOutboundNetworkFailure,
+} from "./idempotent-http-retry.ts";
+import {
   invalidLakebaseRequest,
   invalidLakebaseResponse,
   isRecord,
@@ -113,30 +117,44 @@ export async function fetchWorkspaceApi(
   requestInit: RequestInit = {},
   signal?: AbortSignal,
 ): Promise<Response> {
-  let response: Response;
-  try {
-    response = await fetchImplementation(endpoint, {
-      ...requestInit,
-      method: requestInit.method ?? "GET",
-      redirect: "error",
-      headers: {
-        Authorization: `Bearer ${caller.databricksAccessToken}`,
-        Accept: "application/json",
-        ...requestInit.headers,
-      },
-      signal: signal
-        ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
-        : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw new ApplicationError(
-      502,
-      "lakebase_unavailable",
-      "Lakebase is unavailable",
-      "Lakebase resources could not be loaded. Try again shortly.",
-    );
-  }
+  const method = (requestInit.method ?? "GET").toUpperCase();
+  const execute = async (): Promise<Response> => {
+    try {
+      return await fetchImplementation(endpoint, {
+        ...requestInit,
+        method,
+        redirect: "error",
+        headers: {
+          Authorization: `Bearer ${caller.databricksAccessToken}`,
+          Accept: "application/json",
+          ...requestInit.headers,
+        },
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+          : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      const mapped = mapOutboundNetworkFailure(error);
+      throw new ApplicationError(
+        mapped.status,
+        mapped.code === "databricks_egress_blocked"
+          ? "databricks_egress_blocked"
+          : "lakebase_unavailable",
+        mapped.code === "databricks_egress_blocked"
+          ? mapped.title
+          : "Lakebase is unavailable",
+        mapped.code === "databricks_egress_blocked"
+          ? mapped.message
+          : "Lakebase resources could not be loaded. Try again shortly.",
+      );
+    }
+  };
+
+  const response =
+    method === "GET"
+      ? await fetchIdempotentGetWithRetry(execute, { signal })
+      : await execute();
 
   if (response.status === 401) {
     throw new ApplicationError(
@@ -152,6 +170,14 @@ export async function fetchWorkspaceApi(
       "lakebase_access_denied",
       "Lakebase access is not available",
       "Confirm the app has the `postgres` user authorization scope and that you have Lakebase project and database permissions.",
+    );
+  }
+  if (response.status === 429) {
+    throw new ApplicationError(
+      429,
+      "databricks_rate_limited",
+      "Databricks rate limit exceeded",
+      "Databricks rate limited this Lakebase request. Try again shortly.",
     );
   }
   if (!response.ok) {

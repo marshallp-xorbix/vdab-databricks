@@ -19,8 +19,14 @@ export class WorkspaceResourcesService {
   }
 
   /** Lists catalogs visible to the acting Databricks user. */
-  async listCatalogs(caller: CallerIdentity, signal?: AbortSignal): Promise<WorkspaceResourcesPage> {
-    return this.createPage(caller, await this.workspaceResourcesClient.listCatalogs(caller, signal));
+  async listCatalogs(
+    caller: CallerIdentity,
+    signal?: AbortSignal,
+  ): Promise<WorkspaceResourcesPage> {
+    return this.createPage(
+      caller,
+      await this.workspaceResourcesClient.listCatalogs(caller, signal),
+    );
   }
 
   /** Lists a bounded set of visible tables in one catalog. */

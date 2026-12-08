@@ -36,8 +36,8 @@ For PostgreSQL 42501, follow the Lakebase schema access section in [the internal
 ## Compute sizing, scaling, and observability
 
 - **Compute size & horizontal scaling:** Databricks Apps defaults to `Medium` (up to 2 vCPU, 6 GB, 0.5 DBU/hr) and supports `Large` (1 DBU/hr), `XLarge` (3 DBU/hr), and horizontal scaling (`1–5` instances with best-effort sticky sessions). Because each instance opens its own Lakebase connection pool (`max: 5` in `server/src/db/lakebase-pool.ts`), factor instance count into PostgreSQL connection limits.
-- **Health and telemetry status:** Currently only `GET /api/health/live` (process liveness) and JSON stdout logs are implemented. A Lakebase readiness probe (`/api/health/ready`), native OpenTelemetry export (`otel.js` to UC `otel_logs`/`otel_spans`/`otel_metrics`), and `vdab_audit_events.databricks_request_id` correlation are tracked in [Marketplace and Well-Architected readiness](marketplace-readiness.md).
-- **Marketplace pre-submission QA:** Prior to Public Marketplace submission, validate end-to-end with `databricks apps run-local`, a clean-workspace install using a low-privilege non-admin caller, and a Serverless Egress Gateway (SEG)-restricted workspace verifying `system.access.outbound_network`.
+- **Health and telemetry status:** `GET /api/health/live` (liveness), `GET /api/health/ready` (Lakebase readiness), security headers, expensive-route rate limits, and Databricks request-ID logging/audit fields are implemented. Native OpenTelemetry export (`otel.js` to UC `otel_*` tables) remains gated on dependency approval.
+- **Marketplace pre-submission QA:** Prior to Public Marketplace submission, validate end-to-end with `databricks apps run-local`, a clean-workspace install using a low-privilege non-admin caller, and a Serverless Egress Gateway (SEG)-restricted workspace verifying `system.access.outbound_network`. Use `src/databricks-app/databricks.yml` for Git-tag/target promotion and [marketplace-setup.sql](marketplace-setup.sql) for Lakebase grants.
 
 ## Health and troubleshooting
 

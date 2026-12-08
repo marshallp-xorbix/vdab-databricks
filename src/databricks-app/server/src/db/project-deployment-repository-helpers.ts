@@ -80,10 +80,14 @@ export async function insertDeploymentAudit(
   metadata: Record<string, unknown>,
   outcome: "success" | "failure",
 ): Promise<void> {
+  const databricksRequestId =
+    typeof metadata.databricksRequestId === "string"
+      ? metadata.databricksRequestId
+      : null;
   await client.query(
     `INSERT INTO vdab_audit_events
-       (id, workspace_id, project_id, actor_id, action, outcome, source_request_id, metadata)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+       (id, workspace_id, project_id, actor_id, action, outcome, source_request_id, databricks_request_id, metadata)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)`,
     [
       randomUUID(),
       actor.workspaceId,
@@ -92,6 +96,7 @@ export async function insertDeploymentAudit(
       action,
       outcome,
       requestId,
+      databricksRequestId,
       JSON.stringify(metadata),
     ],
   );

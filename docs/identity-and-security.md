@@ -26,4 +26,4 @@ Never log, persist in project JSON, export, or return caller tokens, App secrets
 
 Databricks App scopes and resource grants are distinct. A scope permits an API operation; it does not grant access to every underlying resource. The [API reference](api-reference.md) documents each route's authorization requirements, including open live-workspace verification items and the `501` collaborator directory stub.
 
-For remaining security/WAF hardening gaps (CSP, HSTS, rate limiting, SEG error UX, vulnerability disclosure policy, and commercial product licensing), see [Marketplace and Well-Architected readiness](marketplace-readiness.md).
+HTTP responses now include CSP (`script-src 'self'` via `/theme-init.js`), HSTS, frame denial, permissions policy, and expensive-route rate limits. Outbound clients surface `databricks_egress_blocked` for likely SEG failures. Remaining partner/onboarding items (public vulnerability disclosure policy, commercial licensing, OpenTelemetry package approval, and live SEG/OBO workspace verification) are tracked in [Marketplace and Well-Architected readiness](marketplace-readiness.md).

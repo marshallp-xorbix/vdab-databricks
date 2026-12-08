@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { resolve } from "node:path";
 import { LocalTestProjectRepository } from "./db/local-test-project-repository.ts";
 import { createLakebasePool } from "./db/lakebase-pool.ts";
+import { checkLakebaseReadiness } from "./db/lakebase-readiness.ts";
 import { runLakebaseMigrations } from "./db/migrations.ts";
 import { PostgresProjectRepository } from "./db/project-repository.ts";
 import { ProjectService } from "./db/project-service.ts";
@@ -208,12 +209,22 @@ async function start(): Promise<void> {
     staticDirectory,
     workspaceHost,
     workspaceId,
+    checkReadiness: async () => {
+      if (isLocalTestMode || !lakebasePool) {
+        return {
+          ready: true,
+          detail: "Local test mode does not require Lakebase readiness.",
+        };
+      }
+      return checkLakebaseReadiness(lakebasePool);
+    },
     logRequest: (record) => {
       process.stdout.write(`${JSON.stringify(record)}\n`);
     },
   });
   const port = resolvePort(process.env.DATABRICKS_APP_PORT ?? process.env.PORT);
 
+  registerProcessErrorHandlers(httpApp, lakebasePool);
   httpApp.listen(port, "0.0.0.0", () => {
     process.stdout.write(
       `${JSON.stringify({ event: "server.started", port, host: "0.0.0.0" })}\n`,
@@ -287,6 +298,29 @@ function requireInstalledAppName(appName: string | null): string {
     );
   }
   return appName;
+}
+
+function registerProcessErrorHandlers(
+  server: ReturnType<typeof createHttpApp>,
+  lakebasePool: Pool | null,
+): void {
+  process.on("unhandledRejection", (reason) => {
+    process.stdout.write(
+      `${JSON.stringify({
+        event: "process.unhandled_rejection",
+        detail: reason instanceof Error ? reason.message : "unknown rejection",
+      })}\n`,
+    );
+  });
+  process.on("uncaughtException", (error) => {
+    process.stdout.write(
+      `${JSON.stringify({
+        event: "process.uncaught_exception",
+        detail: error.message,
+      })}\n`,
+    );
+    shutdown(server, lakebasePool, "uncaughtException");
+  });
 }
 
 function shutdown(

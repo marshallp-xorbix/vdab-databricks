@@ -3,6 +3,7 @@ import { createLakebasePasswordProvider } from "./lakebase-credentials.ts";
 
 const DEFAULT_CONNECTION_TIMEOUT_MS = 30_000;
 const DEFAULT_IDLE_TIMEOUT_MS = 30_000;
+const DEFAULT_QUERY_TIMEOUT_MS = 30_000;
 const MAX_POOL_CONNECTIONS = 5;
 
 /** Creates the customer-bound Lakebase pool with rotating app credentials. */
@@ -35,11 +36,22 @@ export function createLakebasePool(
     max: MAX_POOL_CONNECTIONS,
     connectionTimeoutMillis: DEFAULT_CONNECTION_TIMEOUT_MS,
     idleTimeoutMillis: DEFAULT_IDLE_TIMEOUT_MS,
+    query_timeout: DEFAULT_QUERY_TIMEOUT_MS,
+    statement_timeout: DEFAULT_QUERY_TIMEOUT_MS,
     keepAlive: true,
     application_name: "vdab-builder",
   };
 
-  return new Pool(configuration);
+  const pool = new Pool(configuration);
+  pool.on("error", (error) => {
+    process.stdout.write(
+      `${JSON.stringify({
+        event: "lakebase.pool.idle_client_error",
+        detail: error instanceof Error ? error.message : "unknown pool error",
+      })}\n`,
+    );
+  });
+  return pool;
 }
 
 function resolvePort(rawPort: string | undefined): number {

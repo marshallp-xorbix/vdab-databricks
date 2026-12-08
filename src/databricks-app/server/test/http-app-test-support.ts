@@ -55,6 +55,7 @@ export interface AppHarnessOptions {
   aiBuilderService?: AiBuilderService;
   projectDeploymentService?: ProjectDeploymentService;
   workspaceSetupDiagnosticsService?: WorkspaceSetupDiagnosticsProvider;
+  checkReadiness?: () => Promise<{ ready: boolean; detail: string }>;
 }
 
 export interface AppHarness {
@@ -179,6 +180,7 @@ export async function createAppHarness(
     workspaceId: "test-workspace",
     workspaceHost: WORKSPACE_HOST,
     maxRequestBytes: options.maxRequestBytes,
+    checkReadiness: options.checkReadiness,
     logRequest: () => undefined,
   });
 

@@ -6,6 +6,7 @@ import {
   readPageToken,
 } from "./http-request-validation.ts";
 import { sendJson } from "./http-responses.ts";
+import { createRequestAbortSignal } from "./request-abort.ts";
 import { matchWorkspaceExecutionResourcesRoute } from "./workspace-execution-resources-routes.ts";
 import { matchWorkspaceLakebaseProvisionedResourcesRoute } from "./workspace-lakebase-provisioned-resources-routes.ts";
 import { matchWorkspaceLakebaseResourcesRoute } from "./workspace-lakebase-resources-routes.ts";
@@ -64,6 +65,8 @@ export async function handleWorkspaceHttpRoute(
     }
   }
 
+  const requestSignal = createRequestAbortSignal(request, response);
+
   const executionRoute = matchWorkspaceExecutionResourcesRoute(
     method,
     requestUrl,
@@ -72,9 +75,13 @@ export async function handleWorkspaceHttpRoute(
     const caller = await options.identityResolver(request);
     const resources =
       executionRoute.type === "jobs"
-        ? await options.workspaceExecutionResourcesService.listJobs(caller)
+        ? await options.workspaceExecutionResourcesService.listJobs(
+            caller,
+            requestSignal,
+          )
         : await options.workspaceExecutionResourcesService.listSqlWarehouses(
             caller,
+            requestSignal,
           );
     sendJson(response, 200, resources);
     return 200;
@@ -171,7 +178,10 @@ export async function handleWorkspaceHttpRoute(
               : workspaceRoute.type === "experiments"
                 ? await options.workspaceResourcesService.listExperiments(caller)
                 : workspaceRoute.type === "catalogs"
-                  ? await options.workspaceResourcesService.listCatalogs(caller)
+                  ? await options.workspaceResourcesService.listCatalogs(
+                      caller,
+                      requestSignal,
+                    )
                   : workspaceRoute.type === "schemas"
                     ? await options.workspaceResourcesService.listSchemas(
                         caller,

@@ -7,6 +7,7 @@ This is the maintained product, Marketplace readiness, and engineering guide for
 - [Marketplace and Well-Architected readiness](marketplace-readiness.md) — Public Marketplace (`By request`) analysis, anti-redistribution controls, 7-pillar Well-Architected gaps, and phased action plan
 - [Marketplace consumer installation guide](marketplace-consumer-install.md) — Target customer setup flow for Marketplace-installed workspaces (no repo clone/sync)
 - [Marketplace listing template](marketplace-listing-template.md) — Draft Provider Console listing metadata, `readme.md`, and reviewer checklist
+- [Marketplace Lakebase setup SQL](marketplace-setup.sql) — Companion `GRANT USAGE, CREATE ON SCHEMA public` verification SQL for consumer installs
 
 ## Product and implementation
 

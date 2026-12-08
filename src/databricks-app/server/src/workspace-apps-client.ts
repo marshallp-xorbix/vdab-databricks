@@ -11,6 +11,11 @@ import {
   discardHttpResponseBody,
   readBoundedJsonResponse,
 } from "./bounded-json-response.ts";
+import {
+  fetchIdempotentGetWithRetry,
+  mapOutboundNetworkFailure,
+  readDatabricksRequestId,
+} from "./idempotent-http-retry.ts";
 
 const WORKSPACE_APPS_PATH = "/api/2.0/apps";
 const MAX_PAGE_SIZE = 100;
@@ -66,11 +71,31 @@ export function createWorkspaceAppsClient(
         fetchImplementation,
       ),
     getApp: async (caller, appName) =>
-      requestWorkspaceApp(caller, appName, "GET", workspaceHost, fetchImplementation),
+      requestWorkspaceApp(
+        caller,
+        appName,
+        "GET",
+        pinnedWorkspaceHost,
+        fetchImplementation,
+      ),
     startApp: async (caller, appName) =>
-      requestWorkspaceApp(caller, appName, "POST", workspaceHost, fetchImplementation, "start"),
+      requestWorkspaceApp(
+        caller,
+        appName,
+        "POST",
+        pinnedWorkspaceHost,
+        fetchImplementation,
+        "start",
+      ),
     stopApp: async (caller, appName) =>
-      requestWorkspaceApp(caller, appName, "POST", workspaceHost, fetchImplementation, "stop"),
+      requestWorkspaceApp(
+        caller,
+        appName,
+        "POST",
+        pinnedWorkspaceHost,
+        fetchImplementation,
+        "stop",
+      ),
   };
 }
 
@@ -97,23 +122,35 @@ async function requestWorkspaceApp(
     `${WORKSPACE_APPS_PATH}/${encodeURIComponent(appName)}${suffix}`,
     workspaceHost,
   );
-  let response: Response;
-  try {
-    response = await fetchImplementation(endpoint, {
-      method,
-      headers: {
-        Authorization: `Bearer ${caller.databricksAccessToken}`,
-        Accept: "application/json",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(15_000),
-    });
-  } catch {
-    throw new ApplicationError(
-      502,
-      "databricks_unavailable",
-      "Databricks is unavailable",
-      "The workspace App operation could not be completed. Try again shortly.",
+  const execute = async (): Promise<Response> => {
+    try {
+      return await fetchImplementation(endpoint, {
+        method,
+        headers: {
+          Authorization: `Bearer ${caller.databricksAccessToken}`,
+          Accept: "application/json",
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch (error) {
+      throw mapOutboundNetworkFailure(error);
+    }
+  };
+  const response =
+    method === "GET"
+      ? await fetchIdempotentGetWithRetry(execute)
+      : await execute();
+  const databricksRequestId = readDatabricksRequestId(response);
+  if (databricksRequestId) {
+    process.stdout.write(
+      `${JSON.stringify({
+        event: "databricks.request.completed",
+        method,
+        path: endpoint.pathname,
+        status: response.status,
+        databricksRequestId,
+      })}\n`,
     );
   }
 
@@ -126,6 +163,15 @@ async function requestWorkspaceApp(
       response.status === 401
         ? "Refresh the app and sign in to Databricks again."
         : "The current user needs Apps authorization and permission to manage this workspace App.",
+    );
+  }
+  if (response.status === 429) {
+    await discardHttpResponseBody(response);
+    throw new ApplicationError(
+      429,
+      "databricks_rate_limited",
+      "Databricks rate limit exceeded",
+      "Databricks rate limited this Apps request. Try again shortly.",
     );
   }
   if (!response.ok) {
@@ -197,24 +243,25 @@ async function listWorkspaceApps(
   }
 
   let response: Response;
-
   try {
-    response = await fetchImplementation(endpoint, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${caller.databricksAccessToken}`,
-        Accept: "application/json",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(15_000),
+    response = await fetchIdempotentGetWithRetry(async () => {
+      try {
+        return await fetchImplementation(endpoint, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${caller.databricksAccessToken}`,
+            Accept: "application/json",
+          },
+          redirect: "error",
+          signal: AbortSignal.timeout(15_000),
+        });
+      } catch (error) {
+        throw mapOutboundNetworkFailure(error);
+      }
     });
-  } catch {
-    throw new ApplicationError(
-      502,
-      "databricks_unavailable",
-      "Databricks is unavailable",
-      "The workspace app list could not be loaded. Try again shortly.",
-    );
+  } catch (error) {
+    if (error instanceof ApplicationError) throw error;
+    throw mapOutboundNetworkFailure(error);
   }
 
   if (response.status === 401) {
@@ -234,6 +281,16 @@ async function listWorkspaceApps(
       "databricks_apps_access_denied",
       "Apps access is not available",
       "The current user needs the Apps authorization scope and permission to list apps in this workspace.",
+    );
+  }
+
+  if (response.status === 429) {
+    await discardHttpResponseBody(response);
+    throw new ApplicationError(
+      429,
+      "databricks_rate_limited",
+      "Databricks rate limit exceeded",
+      "Databricks rate limited this Apps request. Try again shortly.",
     );
   }
 

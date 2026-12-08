@@ -29,10 +29,32 @@ import type { WorkspaceSetupDiagnosticsProvider } from "./workspace-setup-diagno
 import { handleProjectHttpRoute } from "./project-http-routes.ts";
 import { sendJson, writeSseError } from "./http-responses.ts";
 import { handleWorkspaceHttpRoute } from "./workspace-http-routes.ts";
+import {
+  createRequestRateLimiter,
+  readRetryAfterSeconds,
+} from "./request-rate-limit.ts";
 
 const HEALTH_PATH = "/api/health/live";
+const READY_PATH = "/api/health/ready";
 const SESSION_PATH = "/api/v1/session";
 const DEFAULT_MAX_REQUEST_BYTES = 1_048_576;
+const REQUEST_TIMEOUT_MS = 300_000;
+const HEADERS_TIMEOUT_MS = 65_000;
+const KEEP_ALIVE_TIMEOUT_MS = 65_000;
+const EXPENSIVE_ROUTE_WINDOW_MS = 60_000;
+const EXPENSIVE_ROUTE_MAX_REQUESTS = 30;
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+].join("; ");
 
 /** Structured request event that intentionally excludes headers and query values. */
 export interface RequestLogRecord {
@@ -66,6 +88,7 @@ export interface HttpAppOptions {
   workspaceId: string | null;
   workspaceHost: string | null;
   maxRequestBytes?: number;
+  checkReadiness?: () => Promise<{ ready: boolean; detail: string }>;
   logRequest?: (record: RequestLogRecord) => void;
 }
 
@@ -73,16 +96,25 @@ export interface HttpAppOptions {
 export function createHttpApp(options: HttpAppOptions): Server {
   const staticDirectory = resolve(options.staticDirectory);
   const maxRequestBytes = options.maxRequestBytes ?? DEFAULT_MAX_REQUEST_BYTES;
+  const expensiveRouteLimiter = createRequestRateLimiter({
+    windowMs: EXPENSIVE_ROUTE_WINDOW_MS,
+    maxRequests: EXPENSIVE_ROUTE_MAX_REQUESTS,
+  });
 
-  return createServer((request, response) => {
+  const server = createServer((request, response) => {
     void handleRequest(
       request,
       response,
       options,
       staticDirectory,
       maxRequestBytes,
+      expensiveRouteLimiter,
     );
   });
+  server.requestTimeout = REQUEST_TIMEOUT_MS;
+  server.headersTimeout = HEADERS_TIMEOUT_MS;
+  server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
+  return server;
 }
 
 async function handleRequest(
@@ -91,6 +123,7 @@ async function handleRequest(
   options: HttpAppOptions,
   staticDirectory: string,
   maxRequestBytes: number,
+  expensiveRouteLimiter: { consume: (key: string) => void },
 ): Promise<void> {
   const requestId = randomUUID();
   const startedAt = performance.now();
@@ -101,6 +134,16 @@ async function handleRequest(
   response.setHeader("x-request-id", requestId);
   response.setHeader("x-content-type-options", "nosniff");
   response.setHeader("referrer-policy", "same-origin");
+  response.setHeader("content-security-policy", CONTENT_SECURITY_POLICY);
+  response.setHeader(
+    "strict-transport-security",
+    "max-age=31536000; includeSubDomains",
+  );
+  response.setHeader("x-frame-options", "DENY");
+  response.setHeader(
+    "permissions-policy",
+    "camera=(), microphone=(), geolocation=()",
+  );
 
   try {
     const requestUrl = new URL(request.url ?? "/", "http://localhost");
@@ -116,12 +159,42 @@ async function handleRequest(
       return;
     }
 
+    if (method === "GET" && requestPath === READY_PATH) {
+      const readiness = options.checkReadiness
+        ? await options.checkReadiness()
+        : { ready: true, detail: "Readiness checks are not configured." };
+      status = readiness.ready ? 200 : 503;
+      if (!readiness.ready) {
+        sendProblem(
+          response,
+          new ApplicationError(
+            503,
+            "service_not_ready",
+            "Service not ready",
+            readiness.detail,
+          ),
+          requestId,
+        );
+        return;
+      }
+      sendJson(response, status, {
+        status: "ready",
+        detail: readiness.detail,
+      });
+      return;
+    }
+
     if (method === "GET" && requestPath === SESSION_PATH) {
       const caller = await options.identityResolver(request);
       const session = toSessionResponse(caller, options);
       status = 200;
       sendJson(response, status, session);
       return;
+    }
+
+    if (isExpensiveMutationRoute(method, requestPath)) {
+      const caller = await options.identityResolver(request);
+      expensiveRouteLimiter.consume(`${caller.userId}:${requestPath}`);
     }
 
     const workspaceRouteStatus = await handleWorkspaceHttpRoute(
@@ -388,6 +461,10 @@ function sendProblem(
 
   response.statusCode = error.status;
   response.setHeader("content-type", "application/problem+json; charset=utf-8");
+  const retryAfterSeconds = readRetryAfterSeconds(error);
+  if (retryAfterSeconds !== null) {
+    response.setHeader("retry-after", String(retryAfterSeconds));
+  }
   response.end(
     JSON.stringify({
       type: "about:blank",
@@ -397,6 +474,20 @@ function sendProblem(
       code: error.code,
       requestId,
     }),
+  );
+}
+
+function isExpensiveMutationRoute(method: string, requestPath: string): boolean {
+  if (method !== "POST") {
+    return false;
+  }
+  return (
+    /^\/api\/v1\/projects\/[^/]+\/(ai-builder|preview|deployments)$/.test(
+      requestPath,
+    ) ||
+    /^\/api\/v1\/projects\/[^/]+\/deployments\/[^/]+\/(retry|rollback)$/.test(
+      requestPath,
+    )
   );
 }
 

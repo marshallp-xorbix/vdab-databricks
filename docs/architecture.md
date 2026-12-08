@@ -30,7 +30,7 @@ Keep each dependency moving toward the persistence or integration boundary. A ha
 
 `server/src/main.ts` is the composition root. Production startup uses Databricks App runtime identity/configuration and the customer-owned **Lakebase Autoscaling** `postgres` App resource (Databricks deprecated creating new Lakebase Provisioned databases after March 12, 2026; Provisioned discovery routes remain solely for linking existing legacy databases). The process binds to `0.0.0.0` on `DATABRICKS_APP_PORT` when present and implements `SIGTERM`/`SIGINT` shutdown (`10s` drain timeout within Databricks' `15s` `SIGKILL` budget). Local development uses the explicit `VDAB_AUTH_MODE=local-test` adapter and fails closed in `NODE_ENV=production`.
 
-Currently, process liveness is exposed at `GET /api/health/live`; a Lakebase readiness probe (`/api/health/ready`), OpenTelemetry Unity Catalog export (`otel.js`), and additional DB pool/outbound resilience controls are tracked in [Marketplace and Well-Architected readiness](marketplace-readiness.md).
+Process liveness is exposed at `GET /api/health/live`, and Lakebase readiness at `GET /api/health/ready`. The HTTP boundary sets CSP/HSTS/frame/permissions headers, Node socket timeouts, and per-user rate limits on expensive preview/AI/deploy routes. Lakebase pools register idle-client error handlers and query/statement timeouts; idempotent workspace `GET` calls retry transient `429`/`5xx` responses with `Retry-After` support. OpenTelemetry Unity Catalog export (`otel.js`) still requires dependency approval before Marketplace shareback instrumentation.
 
 ## Package and Marketplace distribution boundary
 

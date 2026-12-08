@@ -2,6 +2,7 @@ import {
   discardHttpResponseBody,
   readBoundedJsonResponse,
 } from "../bounded-json-response.ts";
+import { normalizeWorkspaceHost } from "../workspace-host.ts";
 
 const CREDENTIAL_REFRESH_SKEW_MS = 5 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -236,4 +237,3 @@ function requireValue(value: string | undefined, name: string): string {
 
   return normalizedValue;
 }
-import { normalizeWorkspaceHost } from "../workspace-host.ts";

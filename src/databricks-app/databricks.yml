@@ -1,0 +1,20 @@
+# Databricks Asset Bundle targets for VDAB Git-sourced / Marketplace releases.
+# Publish Marketplace versions from an immutable git tag or commit, never a moving branch.
+# App runtime command, Lakebase `postgres` binding, and env remain in app.yaml.
+bundle:
+  name: vdab-databricks-app
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.vdab/bundles/vdab-databricks-app/dev
+  staging:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.vdab/bundles/vdab-databricks-app/staging
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.vdab/bundles/vdab-databricks-app/prod
