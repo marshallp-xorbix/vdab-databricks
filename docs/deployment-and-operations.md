@@ -28,18 +28,26 @@ Use the same profile, App name, and source folder on every update. Do not make a
 
 ## First install
 
-Use the canonical [repository README](install.md) for first-time setup, Unix-style commands, PostgreSQL schema grants, App scopes, and per-user consent. The database resource must be bound and its schema permissions approved before first deployment.
+- **Marketplace consumers (target public release):** Follow [the Marketplace consumer installation guide](marketplace-consumer-install.md) (no repository clone or manual `.build/` sync).
+- **Internal / pre-Marketplace setup:** Use [the internal pre-Marketplace setup guide](install.md) for machine prerequisites, Unix-style commands, PostgreSQL schema grants, App scopes, and per-user consent. The database resource must be bound and its schema permissions approved before first deployment.
 
-For PostgreSQL 42501, follow the Lakebase schema access section in the [README](install.md#3-first-time-builder-setup). For the Apps-list authorization error, compare effective scopes with the actual user’s consent in the [README troubleshooting section](install.md#5-fix-the-apps-list-authorization-error). A successful CLI list is not proof that an existing App browser session has the same authorization.
+For PostgreSQL 42501, follow the Lakebase schema access section in [the internal setup guide](install.md#3-first-time-builder-setup) (or [Marketplace consumer Lakebase setup](marketplace-consumer-install.md#3-bind-resources-and-grant-lakebase-schema-access)). For the Apps-list authorization error, compare effective scopes with the actual user's consent in [consent troubleshooting](install.md#5-fix-the-apps-list-authorization-error). A successful CLI list is not proof that an existing App browser session has the same authorization.
+
+## Compute sizing, scaling, and observability
+
+- **Compute size & horizontal scaling:** Databricks Apps defaults to `Medium` (up to 2 vCPU, 6 GB, 0.5 DBU/hr) and supports `Large` (1 DBU/hr), `XLarge` (3 DBU/hr), and horizontal scaling (`1–5` instances with best-effort sticky sessions). Because each instance opens its own Lakebase connection pool (`max: 5` in `server/src/db/lakebase-pool.ts`), factor instance count into PostgreSQL connection limits.
+- **Health and telemetry status:** Currently only `GET /api/health/live` (process liveness) and JSON stdout logs are implemented. A Lakebase readiness probe (`/api/health/ready`), native OpenTelemetry export (`otel.js` to UC `otel_logs`/`otel_spans`/`otel_metrics`), and `vdab_audit_events.databricks_request_id` correlation are tracked in [Marketplace and Well-Architected readiness](marketplace-readiness.md).
+- **Marketplace pre-submission QA:** Prior to Public Marketplace submission, validate end-to-end with `databricks apps run-local`, a clean-workspace install using a low-privilege non-admin caller, and a Serverless Egress Gateway (SEG)-restricted workspace verifying `system.access.outbound_network`.
 
 ## Health and troubleshooting
 
 - **Deployment fails or App is unavailable:** inspect the active deployment status and App logs. Confirm `app.yaml`, Node command, package lockfile, `DATABRICKS_APP_PORT` binding, and resource configuration.
 - **Lakebase is unavailable:** check the `postgres` App resource and its `Can connect and create` permission. Confirm migrations report success. Do not expose injected values or credentials in logs.
 - **A workspace picker is empty or denied:** verify acting-user permission and OAuth consent for that resource/API. A denial must not retry as App identity.
+- **Blocked external connection (SEG):** check workspace network policy / `system.access.outbound_network` denials against declared domains in [Marketplace consumer installation](marketplace-consumer-install.md#5-networking-and-serverless-egress-gateway-seg).
 - **Generated App deploy fails:** check caller permission, target-space/resource match, child App's source-folder access, deployment status, and immutable snapshot. Verify the target before retry or rollback.
-- **Rollback:** restore the previously built `.build/` package into the same source folder and deploy again, or use the product's project deployment recovery flow for child Apps. Keep Lakebase backups as the data-recovery mechanism; a source deployment snapshot does not roll back database state.
+- **Rollback:** restore the previously built `.build/` package (or pinned Git tag once using DABs) and deploy again, or use the product's project deployment recovery flow for child Apps. Keep Lakebase backups as the data-recovery mechanism; a source deployment snapshot does not roll back database state.
 
 ## Data recovery and uninstall
 
-Project export is for portability. Lakebase backup/PITR is for installation-state recovery. Preserve database snapshots and deployment records according to the data owner's retention policy. Removing the builder App does not automatically remove its bound Lakebase data, child Apps, or generated source folders; handle each resource separately after confirming backup and ownership.
+Project export is for portability. Lakebase backup/PITR is for installation-state recovery. Preserve database snapshots and deployment records according to the data owner's retention policy. Removing the builder App does not automatically remove its bound Lakebase data, child Apps, or generated source folders; handle each resource separately after confirming backup and ownership. See [the repository README](../readme.md) for top-level navigation.

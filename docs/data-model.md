@@ -1,6 +1,6 @@
 # Lakebase data model
 
-VDAB stores durable state in the Lakebase database bound to the builder App. The append-only PostgreSQL schema begins at `server/src/db/migrations/001_initial_schema.sql` and is managed by the migration runner in `server/src/db/migrations.ts`.
+VDAB stores durable state in the customer-owned **Lakebase Autoscaling** database bound to the builder App (`postgres` resource key). The append-only PostgreSQL schema begins at `server/src/db/migrations/001_initial_schema.sql` (currently `001` through `008`) and is managed by the advisory-locked, checksum-verified migration runner in `server/src/db/migrations.ts`.
 
 ## Tables and relationships
 
@@ -28,3 +28,4 @@ The project is the aggregate root. Components, workflows, modules, and resource 
 - Deployment source snapshots are immutable records used by retry and recovery flows; they are not the live project document.
 - Add schema changes as new append-only migrations. Test migrations against disposable PostgreSQL before workspace use; never edit an applied migration or run an unreviewed migration against shared Lakebase.
 - Project export is a versioned portability format, not a database backup. It omits credentials and requires resource reselection after import.
+- `vdab_audit_events.databricks_request_id` is defined in `001_initial_schema.sql` and reserved for upstream Databricks request-ID correlation; populating it and adding runtime pool timeouts/error handlers (`pool.on("error")`, `statement_timeout`, transient scale-to-zero retries) are tracked in [Marketplace and Well-Architected readiness](marketplace-readiness.md).

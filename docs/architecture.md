@@ -26,10 +26,14 @@ The builder is a Node.js Databricks App. Its React client is built into static f
 
 Keep each dependency moving toward the persistence or integration boundary. A handler must not access SQL; a service must not access a database driver; a generated app must not inherit the builder's credentials.
 
-## Composition and runtime configuration
+## Persistence, composition, and runtime configuration
 
-`server/src/main.ts` is the composition root. Production startup uses Databricks App runtime identity/configuration and the `postgres` App resource. The process binds to `DATABRICKS_APP_PORT` when present. Local development uses the explicit `VDAB_AUTH_MODE=local-test` adapter and cannot run with production mode.
+`server/src/main.ts` is the composition root. Production startup uses Databricks App runtime identity/configuration and the customer-owned **Lakebase Autoscaling** `postgres` App resource (Databricks deprecated creating new Lakebase Provisioned databases after March 12, 2026; Provisioned discovery routes remain solely for linking existing legacy databases). The process binds to `0.0.0.0` on `DATABRICKS_APP_PORT` when present and implements `SIGTERM`/`SIGINT` shutdown (`10s` drain timeout within Databricks' `15s` `SIGKILL` budget). Local development uses the explicit `VDAB_AUTH_MODE=local-test` adapter and fails closed in `NODE_ENV=production`.
 
-## Package boundary
+Currently, process liveness is exposed at `GET /api/health/live`; a Lakebase readiness probe (`/api/health/ready`), OpenTelemetry Unity Catalog export (`otel.js`), and additional DB pool/outbound resilience controls are tracked in [Marketplace and Well-Architected readiness](marketplace-readiness.md).
 
-`npm run build` assembles `.build/`, the only deployment source. It contains the runtime manifest and lockfile, `app.yaml`, server source, and compiled browser assets. It excludes repository tests, local settings, and secrets. Generated child-App source is produced from project state at deployment time and is not the builder package.
+## Package and Marketplace distribution boundary
+
+- **Current internal/pre-Marketplace package:** `npm run build` assembles `.build/`, containing the runtime manifest and lockfile, `app.yaml`, server source, generated license/notice markdown, and compiled browser assets while excluding repository tests, local settings, and secrets.
+- **Target Marketplace distribution:** Production Marketplace publication will deploy readable, un-obfuscated source from a tagged private Git repository via Declarative Automation Bundles (`databricks.yml`) so Databricks can execute its automated security scan and serve VDAB to consumers as a closed-source container.
+- **Child Apps:** Generated child-App source is produced deterministically from project state at deployment time into the consumer's workspace and is separate from the builder package.

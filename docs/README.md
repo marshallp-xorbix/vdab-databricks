@@ -1,6 +1,12 @@
 # VDAB documentation
 
-This is the maintained product and engineering guide for the Marketplace VDAB Databricks App. Read the overview first, then follow links by area.
+This is the maintained product, Marketplace readiness, and engineering guide for **Xorbix Visual Databricks App Builder (VDAB)**. Read [the repository README](../readme.md) or [the product overview](product-overview.md) first, then follow links by area.
+
+## Databricks Marketplace readiness and consumer guides
+
+- [Marketplace and Well-Architected readiness](marketplace-readiness.md) — Public Marketplace (`By request`) analysis, anti-redistribution controls, 7-pillar Well-Architected gaps, and phased action plan
+- [Marketplace consumer installation guide](marketplace-consumer-install.md) — Target customer setup flow for Marketplace-installed workspaces (no repo clone/sync)
+- [Marketplace listing template](marketplace-listing-template.md) — Draft Provider Console listing metadata, `readme.md`, and reviewer checklist
 
 ## Product and implementation
 
@@ -15,14 +21,15 @@ This is the maintained product and engineering guide for the Marketplace VDAB Da
 - [Generated Streamlit applications](generated-applications.md)
 - [Identity and security](identity-and-security.md)
 
-## Build and operate
+## Build, internal deployment, and operate
 
-- [Install, update, and use VDAB](install.md) — canonical cross-platform setup and builder usage guide
+- [Internal pre-Marketplace build and setup guide](install.md) — Maintainer/sandbox build, workspace-source deployment, consent verification, and builder usage (pre-Marketplace)
 - [Local development and verification](development.md)
 - [Deployment and operations](deployment-and-operations.md)
+- [Deployment overview](deployment.md)
 - [Databricks App package](app-package.md)
 - [React client development](client.md)
-- [Engineering standards](standards/node-databricks-app-architecture.md)
+- [Node engineering standards](standards/node-databricks-app-architecture.md) and [frontend patterns](standards/frontend-patterns.md)
 - [Dependency license inventory](DEPENDENCY_LICENSE_INVENTORY.md) and [third-party notices](THIRD_PARTY_NOTICES.md)
 
-Each guide describes the Marketplace Databricks App. The [API reference](api-reference.md) documents its HTTP routes and authorization requirements.
+Each guide distinguishes currently implemented behavior from pending Marketplace/Well-Architected readiness items. The [API reference](api-reference.md) documents the `/api/v1` HTTP routes and authorization requirements.

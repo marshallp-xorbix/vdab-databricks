@@ -38,3 +38,11 @@ Do not add a package without the explicit dependency approval required by `AGENT
 ## Repository test boundaries
 
 Server tests are under `src/databricks-app/server/test/`; client tests live by the API, hook, component, or page they cover. Database integration tests use disposable PostgreSQL when configured and may report a clear skip when it is unavailable. Live workspace checks are recorded separately from local test results.
+
+## Marketplace validation requirements
+
+Before submitting a release to Databricks Marketplace, local tests and `npm run smoke` are not sufficient on their own. Follow the validation path tracked in [Marketplace and Well-Architected readiness](marketplace-readiness.md):
+
+- Run local App validation via `databricks apps run-local` against `app.yaml` and runtime bindings.
+- Walk through installation in a clean workspace and verify OBO behavior using a **low-privilege non-admin** user.
+- Validate the full happy path inside a **Serverless Egress Gateway (SEG)-restricted workspace** and inspect `system.access.outbound_network` for any unexpected blocked calls.

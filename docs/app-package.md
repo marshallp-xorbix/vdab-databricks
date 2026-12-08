@@ -14,11 +14,12 @@ npm run smoke
 VDAB_AUTH_MODE=local-test VDAB_LOCAL_USER_ID=local-editor NODE_ENV=development npm run start:packaged
 ```
 
-Open `http://localhost:8000/`. Local test identity is development-only and never calls Databricks. `npm run build` typechecks and tests the server, builds the client, and creates the deployment package at `.build/`. `npm run smoke` checks the assembled package and local-only request flows. The repository [README](install.md) is the canonical install and usage guide.
+Open `http://localhost:8000/`. Local test identity is development-only and never calls Databricks. `npm run build` typechecks and tests the server, builds the client, and creates the internal deployment package at `.build/`. `npm run smoke` checks the assembled package and local-only request flows. See [the repository README](../readme.md) for top-level entrypoints and [the internal pre-Marketplace setup guide](install.md) for workspace deployment instructions.
 
 ## Deploy and update
 
-Follow the repository [README installation and usage guide](install.md) for a new installation, updates, consent troubleshooting, and building/deploying child Apps.
+- **Internal / pre-Marketplace sandbox:** Follow [the internal setup guide](install.md) for a new sandbox installation, updates, consent troubleshooting, and building/deploying child Apps.
+- **Public Marketplace target:** Marketplace builds will deploy from a tagged private Git repository via Declarative Automation Bundles (`databricks.yml`) and run in consumer workspaces as closed-source containers; see [Marketplace and Well-Architected readiness](marketplace-readiness.md) and [the Marketplace consumer installation guide](marketplace-consumer-install.md).
 
 The sandbox builder uses the same app and source folder for every update:
 
@@ -30,8 +31,8 @@ Build first, upload the contents of `.build/` to the same workspace source folde
 
 ## Product documentation
 
-Start at [VDAB documentation](README.md) for product, architecture, browser UI, server, API, persistence, generated applications, security, operations, and development workflow. The repository [README](install.md) is the canonical install and user guide.
+Start at [VDAB documentation](README.md) for product, Marketplace readiness, architecture, browser UI, server, API, persistence, generated applications, security, operations, and development workflow. Use [the Marketplace consumer installation guide](marketplace-consumer-install.md) for the target consumer flow and [the internal setup guide](install.md) for pre-Marketplace internal builds.
 
 ## Package contents
 
-`.build/` is self-contained and contains the production Node manifest/lockfile, `app.yaml`, server source, and compiled client assets. It excludes source tests, local configuration, and secrets. The repository-root `package.json` is tooling metadata; it is not the Databricks App manifest.
+`.build/` is self-contained and contains the production Node manifest/lockfile (`pg@8.23.1`), `app.yaml`, server TypeScript source (executed on Node `>=22.16` with `--experimental-strip-types`), generated license/notice markdown, and compiled client assets. It excludes source tests, local configuration, and secrets. The repository-root `package.json` is tooling metadata; it is not the Databricks App manifest. Note that `app.yaml` currently defines `command` and `env` (`LAKEBASE_ENDPOINT` via `valueFrom: postgres`) without a DABs `databricks.yml` file yet.

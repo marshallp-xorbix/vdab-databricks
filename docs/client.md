@@ -6,7 +6,7 @@ The installed client includes the project list and editor, workspace App control
 
 ## Build and run
 
-Use the repository [README](install.md) for installation and deployment instructions. From the repository root:
+Use [the repository README](../readme.md) for top-level navigation and [the internal pre-Marketplace setup guide](install.md) for installation and sandbox deployment instructions. From the repository root:
 
 ```powershell
 cd src/databricks-app
@@ -37,5 +37,6 @@ node node_modules/typescript/bin/tsc --noEmit
 - User-triggered workspace operations use the caller's forwarded authorization and fail closed on denial.
 - Keep workspace hosts, user tokens, App secrets, and Lakebase credentials out of client code and browser storage.
 - Do not add dependencies without the review and approval process in [AGENTS.md](../AGENTS.md).
+- Note on Content Security Policy (CSP): `src/client/src/root.tsx` currently injects a small inline pre-paint theme script; removing or hashing/noncing it is tracked in [Marketplace and Well-Architected readiness](marketplace-readiness.md) before enabling strict `script-src` CSP headers.
 
 Product setup and deployment are documented in [the documentation index](README.md). The [API reference](api-reference.md) documents the browser contract.

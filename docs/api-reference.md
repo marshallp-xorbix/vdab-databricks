@@ -2,7 +2,7 @@
 
 **Scope:** Databricks App installations. The API uses the installed workspace context and rejects browser-supplied workspace authority.
 
-Versioned routes are same-origin under `/api/v1` (the liveness path is `/api/health/live`). JSON request and response bodies use UTF-8 and camelCase. IDs are opaque strings. Error responses use `application/problem+json` with stable `code`, `title`, `detail`, and `requestId` fields. A `401` means the Databricks app session/token is missing or invalid; `403` means the caller lacks project access, OAuth scope/consent, or the underlying Databricks permission. A denied user operation is never retried under the VDAB app identity.
+Versioned routes are same-origin under `/api/v1` (currently `GET /api/health/live` is the only health route; `/api/health/ready` for Lakebase readiness is planned in [Marketplace readiness](marketplace-readiness.md)). JSON request and response bodies use UTF-8 and camelCase. IDs are opaque strings. Error responses use `application/problem+json` with stable `code`, `title`, `detail`, and `requestId` fields. A `401` means the Databricks app session/token is missing or invalid; `403` means the caller lacks project access, OAuth scope/consent, or the underlying Databricks permission. A denied user operation is never retried under the VDAB app identity.
 
 ## Identity and setup
 
@@ -17,7 +17,16 @@ Versioned routes are same-origin under `/api/v1` (the liveness path is `/api/hea
 | `GET /api/v1/workspace/resources/volumes?catalogName={name}&schemaName={name}` | List Volume names in the selected current-workspace schema.                                                                                                                                                            | Forwarded caller token; Volume API scope and grants must be proven for the installed App.                                                                                                               |
 | `GET /api/v1/setup/diagnostics`                                                | Report whether required Lakebase environment fields are present and caller authorization-scope diagnostics. It does not test database connectivity, grants, durability, or a selected AI endpoint.                     | Signed-in app user; local-test mode is explicitly marked and makes no Databricks request                                                                                                                |
 
-Setup diagnostics recognize Databricks' current `user_consented_scopes` array, as well as legacy `scopes` arrays and `scope` strings. A malformed current field fails closed rather than falling back to a legacy field. Configured/effective App scopes do not prove a user's stored consent or the scopes on an existing browser token; see [consent troubleshooting](install.md#5-fix-the-apps-list-authorization-error).
+Setup diagnostics recognize Databricks' current `user_consented_scopes` array, as well as legacy `scopes` arrays and `scope` strings. A malformed current field fails closed rather than falling back to a legacy field. Configured/effective App scopes do not prove a user's stored consent or the scopes on an existing browser token; see [consent troubleshooting](install.md#5-fix-the-apps-list-authorization-error) (or [Marketplace consumer consent verification](marketplace-consumer-install.md#verifying-user-consent)).
+
+## Marketplace and live-workspace verification status
+
+Before Marketplace submission, the following API behaviors currently verified only with local/fake adapters or returning platform-blocked stubs require live Databricks workspace validation (tracked in [Marketplace and Well-Architected readiness](marketplace-readiness.md)):
+
+- **Collaborator grants (`PUT /api/v1/projects/{projectId}/collaborators`):** Returns `501 collaborator_identity_directory_unavailable` in `databricks` mode until Databricks exposes a supported caller-authorized directory selection scope.
+- **Unity Catalog REST vs. SDK scopes:** Direct Unity Catalog REST vs. Apps SDK scopes (`catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`) and Volume listing/upload scopes (`files`) remain unverified end-to-end inside a deployed Databricks App.
+- **App Spaces & low-privilege OBO:** Space-bound child-App creation (`space` beta field), `allowedAppsUserApiScopes` denial handling, and Jobs listing/invocation (`Start Databricks Job`) require clean-workspace verification with a non-admin caller.
+- **Child runtime behaviors:** `DashboardEmbed` iframe CSP behavior, `EditableDataWindow` DML writes, `GenieChat`/`ModelChat` live invocations, and legacy Lakebase Provisioned (existing-only after March 12, 2026) execution require workspace verification.
 
 ## Projects, components, workflows, and portability
 

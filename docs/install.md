@@ -1,8 +1,10 @@
-# Xorbix Visual Databricks App Builder (VDAB)
+# VDAB Internal Pre-Marketplace Build and Setup Guide
 
-VDAB is a Marketplace Databricks App for visually designing, previewing, and deploying Python/Streamlit apps in the workspace where it is installed. Builder projects and history live in a customer-owned Lakebase Autoscaling database. Creating a project with the wizard also submits its initial Databricks child App deployment.
+> **Audience & IP notice:** This guide documents the **internal / pre-Marketplace workspace-source workflow** (`npm run build` + `databricks sync src/databricks-app/.build`) for maintainers and sandbox environments. **Do not distribute repository-clone or `.build/` sync instructions to commercial Marketplace customers.** For the target customer experience under Public Databricks Marketplace (`By request`), see [the Marketplace consumer installation guide](marketplace-consumer-install.md). For remaining code, manifest, and Well-Architected readiness gaps prior to submission, see [Marketplace and Well-Architected readiness](marketplace-readiness.md).
 
-This README is the install, update, and user guide. The engineering references remain in [`docs/`](README.md).
+VDAB is a Databricks App for visually designing, previewing, and deploying Python/Streamlit apps in the workspace where it is installed. Builder projects and history live in a customer-owned Lakebase Autoscaling database. Creating a project with the wizard also submits its initial Databricks child App deployment.
+
+See [the repository README](../readme.md) for top-level entrypoints and [`docs/`](README.md) for full engineering documentation.
 
 ## 1. Requirements and shell
 
@@ -230,11 +232,14 @@ Open `http://localhost:8000/`. `local-test` is a development-only identity adapt
 
 ## Further engineering references
 
+- [Repository README](../readme.md)
+- [Marketplace and Well-Architected readiness](marketplace-readiness.md)
+- [Marketplace consumer installation guide](marketplace-consumer-install.md)
 - [Product and engineering documentation](README.md)
 - [Architecture](architecture.md)
 - [API reference](api-reference.md)
 - [Generated application behavior](generated-applications.md)
-- [Security and identity](identity-and-security.md)
+- [Identity and security](identity-and-security.md)
 - [Repository contribution rules](../AGENTS.md)
 
-The deployment package is `src/databricks-app/.build/`, not the repository root.
+The internal deployment package is `src/databricks-app/.build/`, not the repository root. Public Marketplace distribution replaces manual `.build/` workspace sync with closed-source container delivery from a tagged private Git release.
