@@ -1,0 +1,16 @@
+inspection_id,site_name,region,severity,status,inspector,findings,inspected_at,score
+INS-1001,Acme Plant 7,East,Critical,Open,Jordan Lee,"Pressure relief valve chatter on line 3; immediate isolation recommended.",2026-11-18,42
+INS-1002,Riverbend Depot,West,High,In Progress,Sam Ortiz,"Loading dock seal gaps; weather intrusion risk on bay 2.",2026-11-20,58
+INS-1003,Central Hub A,Central,Medium,Open,Avery Kim,"Emergency lighting battery pack below threshold in corridor C.",2026-11-21,71
+INS-1004,Lakeside Substation,East,Low,Closed,Riley Chen,"Routine check complete; no defects.",2026-11-12,96
+INS-1005,North Yard Gate,West,High,Open,Jordan Lee,"Fence section leaning; temporary barrier in place pending repair.",2026-11-22,55
+INS-1006,Acme Plant 7,East,Medium,In Progress,Morgan Patel,"Follow-up on valve isolation; torque tags missing on two flanges.",2026-11-24,67
+INS-1007,Summit Warehouse,Central,Critical,Open,Sam Ortiz,"Sprinkler head obstruction in aisle R12; clear path required today.",2026-11-25,38
+INS-1008,Harbor Cold Store,East,Low,Closed,Avery Kim,"Temperature logs within range for the inspection window.",2026-11-10,94
+INS-1009,Westfield Pump Station,West,Medium,Open,Riley Chen,"Minor oil weep on pump P-2; schedule maintenance this week.",2026-11-26,74
+INS-1010,Central Hub A,Central,High,In Progress,Morgan Patel,"UPS transfer test failed once; IT notified and retest booked.",2026-11-27,61
+INS-1011,Meadowbrook Clinic,East,Low,Closed,Jordan Lee,"Eyewash station flushed; signage updated.",2026-11-08,98
+INS-1012,Desert Ridge Yard,West,Critical,Open,Sam Ortiz,"Fuel island grounding continuity failed; lock out until repaired.",2026-11-28,35
+INS-1013,Prairie Lab Annex,Central,Medium,Open,Avery Kim,"Fume hood sash alarm intermittent; facilities ticket opened.",2026-11-29,69
+INS-1014,Riverbend Depot,West,Low,Closed,Riley Chen,"Fire extinguisher annual tags current.",2026-11-05,97
+INS-1015,Summit Warehouse,Central,High,Open,Morgan Patel,"Exit path partially blocked by staged pallets near door E3.",2026-11-30,52
